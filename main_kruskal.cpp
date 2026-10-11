@@ -270,7 +270,7 @@ int main() {
         }
     }
 
-    Node& root = mst[row_count-1]; // TODO: try to replace root by something a bit better for parallelism (e.g. highest degree node)
+    Node& root = mst[row_count-1]; // 0 row as root, needed for the qualities outlined in the paper
     root_mst(A_sparse, root);
 
     // compute the matrix multiplication with the compressed matrix
