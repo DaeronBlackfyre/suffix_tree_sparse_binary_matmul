@@ -1,0 +1,356 @@
+#include <algorithm>
+#include <cstddef>
+#include <iostream>
+#include <map>
+#include <vector>
+#include <set>
+#include <omp.h>
+
+using DenseMatrix = std::vector<std::vector<int>>;
+using DenseBinaryMatrix = std::vector<std::vector<bool>>;
+using SparseRow = std::vector<size_t>;
+using SparseBinaryMatrix = std::vector<SparseRow>;
+
+class Delta {
+    public:
+    SparseRow delta_pos, delta_neg;
+
+    Delta(SparseRow pos, SparseRow neg) : delta_pos(pos), delta_neg(neg){}
+};
+
+class Node {
+public:
+    size_t idx;
+    std::vector<Node*> neighbours;
+    Delta deltas;
+
+    Node(size_t idx, SparseRow x) : idx(idx), deltas(x, SparseRow()){}
+};
+
+class Edge{
+    public:
+        size_t row_idx_a, row_idx_b, weight;
+        // std::vector<size_t> deltas(0); // TODO: look more into how to immediately store the deltas
+
+        Edge(size_t row_idx_a, size_t row_idx_b, size_t weight) : row_idx_a(row_idx_a), row_idx_b(row_idx_b), weight(weight){}
+
+        // bool operator<(Edge rhs){
+        //     return this->weight < rhs.weight;
+        // }
+};
+
+DenseMatrix dense_matmul(const DenseBinaryMatrix& A, const DenseMatrix& B) {
+    size_t rows = A.size();
+    size_t mid = A[0].size();
+    size_t cols = B[0].size();
+    DenseMatrix result(rows, std::vector<int>(cols, 0));
+    for (size_t i = 0; i < rows; ++i) {
+        for (size_t k = 0; k < mid; ++k) {
+            for (size_t j = 0; j < cols; ++j) {
+                result[i][j] += A[i][k] * B[k][j];
+            }
+        }
+    }
+    return result;
+}
+
+int equal_dense(const DenseMatrix& A, const DenseMatrix& B) {
+    int count = 0;
+    if (A.size() != B.size()) return -1;
+    for (size_t i = 0; i < A.size(); ++i) {
+        if (A[i].size() != B[i].size()) return -1;
+        for (size_t j = 0; j < A[i].size(); ++j) {
+            if (A[i][j] != B[i][j]) ++count;
+        }
+    }
+    return count;
+}
+
+DenseMatrix transpose(const DenseMatrix& M){
+    size_t row_count = M.size();
+    size_t col_count = M[0].size();
+    DenseMatrix T(col_count, std::vector<int>(row_count));
+
+    for(size_t i = 0; i < row_count; ++i){
+        for (size_t j = 0; j < col_count; ++j) {
+            T[j][i] = M[i][j];
+        }
+    }
+    
+    return T;
+}
+
+size_t get_representative(std::vector<size_t>& rep_list, size_t idx){
+    if(rep_list[idx] == idx){
+        return idx;
+    }
+    else{
+        rep_list[idx] = get_representative(rep_list, rep_list[idx]);
+        return rep_list[idx];
+    }
+}
+
+size_t hamming_distance_simple(const SparseRow& a, const SparseRow& b){
+    SparseRow::const_iterator it_a = a.begin();
+    SparseRow::const_iterator it_a_end = a.end();
+    SparseRow::const_iterator it_b = b.begin();
+    SparseRow::const_iterator it_b_end = b.end();
+
+    size_t hamming_dist = 0;
+
+    while(it_a != it_a_end && it_b != it_b_end){
+        if(*it_a == *it_b){
+            ++it_a;
+            ++it_b;
+        }
+        else if (*it_a < *it_b) {
+            ++hamming_dist;
+            ++it_a;
+        }
+        else {
+            ++hamming_dist;
+            ++it_b;
+        }
+    }
+
+    hamming_dist += it_a_end - it_a;
+    hamming_dist += it_b_end - it_b;
+
+    return hamming_dist;
+}
+
+size_t hamming_distance_exponential(const SparseRow& a, const SparseRow& b){
+    //WIP
+    SparseRow::const_iterator it_a = a.begin();
+    SparseRow::const_iterator it_a_end = a.end();
+    SparseRow::const_iterator it_b = b.begin();
+    SparseRow::const_iterator it_b_end = b.end();
+
+    size_t hamming_dist = 0;
+    size_t jump_size = 1;
+    bool a_fixed = false;
+
+    while(it_a < it_a_end && it_b < it_b_end){
+        if(*it_a == *it_b){
+            ++it_a;
+            ++it_b;
+            jump_size = 1;
+        }
+        else if (*it_a < *it_b) {
+            if(!a_fixed){
+                hamming_dist += jump_size;
+                jump_size *= 2;
+                if(it_a+jump_size >= it_a_end){
+                    jump_size = it_a_end - 1 - it_a;
+                }
+            }
+            else{
+                if(jump_size == 1){
+                    a_fixed = !a_fixed;
+                    ++hamming_dist;
+                }
+                else{
+                    //binary search
+                }
+            }
+            it_a += jump_size;
+        }
+        else {
+            if(a_fixed){
+                hamming_dist += jump_size;
+                jump_size *= 2;
+                if(it_b+jump_size >= it_b_end){
+                    jump_size = it_b_end - 1 - it_b;
+                }
+            }
+            else{
+                if(jump_size == 1){
+                    a_fixed = !a_fixed;
+                    ++hamming_dist;
+                }
+                else{
+                    //binary search
+                }
+            }
+            it_b += jump_size;
+        }
+    }
+
+    hamming_dist += it_a_end - it_a;
+    hamming_dist += it_b_end - it_b;
+
+    return hamming_dist;
+}
+
+Delta subtract_sparse_rows(const SparseRow& a, const SparseRow& b){
+    SparseRow::const_iterator it_a = a.begin();
+    SparseRow::const_iterator it_a_end = a.end();
+    SparseRow::const_iterator it_b = b.begin();
+    SparseRow::const_iterator it_b_end = b.end();
+
+    SparseRow delta_pos;
+    SparseRow delta_neg;
+
+    while(it_a != it_a_end && it_b != it_b_end){
+        if(*it_a == *it_b){
+            ++it_a;
+            ++it_b;
+        }
+        else if (*it_a < *it_b) {
+            delta_pos.push_back(*it_a);
+            ++it_a;
+        }
+        else {
+            delta_neg.push_back(*it_b);
+            ++it_b;
+        }
+    }
+
+    while(it_a != it_a_end){
+        delta_pos.push_back(*it_a);
+        ++it_a;
+    }
+    while(it_b != it_b_end){
+        delta_neg.push_back(*it_b);
+        ++it_b;
+    }
+
+    return Delta(delta_pos, delta_neg);
+}
+
+void root_mst(const SparseBinaryMatrix& A_sparse, Node& active, const Node& parent){
+    active.deltas = subtract_sparse_rows(A_sparse[active.idx], A_sparse[parent.idx]); // could be sped up if I compute the delta to all children at the same time?
+    size_t original_size = active.neighbours.size();
+    for (size_t i = 0; i < original_size-1; ++i) {
+        if(active.neighbours[i] == &parent){
+            active.neighbours[i] = active.neighbours.back();
+        }
+        root_mst(A_sparse, *active.neighbours[i], active);
+    }
+    active.neighbours.pop_back();
+}
+
+void root_mst(const SparseBinaryMatrix& A_sparse, const Node& root){
+    size_t size = root.neighbours.size();
+    for (size_t i = 0; i < size; ++i) {
+        root_mst(A_sparse, *root.neighbours[i], root);
+    }
+}
+
+void compute(const Node& active, DenseMatrix& result, const DenseMatrix& B, const std::vector<int>& parent_res){
+    size_t idx = active.idx;
+    std::vector<int>& sum = result[idx];
+
+    for(size_t i = 0; i < B.size(); ++i){ // maybe flip inner and outer loop? to take more advantage of the sparsity?
+        const auto& b_row = B[i];
+        // add parent
+        sum[i] += parent_res[i];
+        // A'B
+        for(const auto& j : active.deltas.delta_pos){
+            sum[i] += b_row[j];
+        }
+        for(const auto& j : active.deltas.delta_neg){
+            sum[i] -= b_row[j];
+        }
+    }
+    
+    for (const auto& child : active.neighbours) {
+        compute(*child, result, B, sum);
+    }
+}
+
+int main() {
+    std::cout << "Start!" << std::endl;
+
+    // matrix definition, dense
+    DenseBinaryMatrix A_dense = {{1,1,0,0,0},{1,1,1,0,0},{0,0,1,0,1},{0,0,1,1,1},{0,0,0,1,0}};
+    DenseMatrix B_dense = {{1,1,0,0,0},{1,1,1,0,0},{0,0,1,0,1},{0,0,1,1,1},{0,0,0,1,0}};
+
+    size_t row_count = A_dense.size();
+    if(row_count == 0) {std::cerr << "Matrix A has no rows" << std::endl; return 1;} // TODO: look up how usually input gets checked
+    //size_t col_count = A_dense[0].size();
+
+    DenseMatrix B_dense_transpose = transpose(B_dense);
+
+    // transform to sparse representation
+    SparseBinaryMatrix A_sparse(row_count+1, SparseRow());       //row_count+1 for 0 row. TODO: try preallocating more space for the index rows
+
+    for (size_t i = 0; i < row_count; ++i) {
+        const std::vector<bool>& dense_row = A_dense[i];
+        SparseRow& sparse_row = A_sparse[i];
+
+        for (size_t j = 0; j < dense_row.size(); ++j) {
+            if (dense_row[j] == 1) {
+                sparse_row.push_back(j);
+            }
+        }
+    }
+
+    // add 0 row to A_sparse
+    ++row_count;
+
+    // compute the MST
+    std::vector<Edge> edges;
+    edges.reserve(row_count*(row_count-1)/2);
+    for (size_t i = 0; i < row_count; ++i) {
+        const SparseRow& row = A_sparse[i];
+        
+        for (size_t j = i+1; j < row_count; ++j) { // i+1 to avoid i==j
+            size_t dist = hamming_distance_simple(row, A_sparse[j]);
+            edges.push_back(Edge(i,j,dist));
+        }
+    }
+
+    std::vector<Node> mst;
+    std::vector<size_t> rep_list;
+    mst.reserve(row_count); rep_list.reserve(row_count);
+    for(size_t i = 0; i < row_count; ++i){
+        mst.push_back(Node(i, A_sparse[i]));
+        rep_list.push_back(i);
+    }
+
+    std::sort(edges.begin(), edges.end(), [](const Edge& lhs, const Edge& rhs){return lhs.weight < rhs.weight;});
+
+    size_t edges_in_mst_count = 0;
+    for(const auto& edge : edges){
+        size_t u = edge.row_idx_a;
+        size_t v = edge.row_idx_b;
+        Node& u_node = mst[u];
+        Node& v_node = mst[v];
+        size_t u_rep = get_representative(rep_list, u);
+        size_t v_rep = get_representative(rep_list, v);
+        if(u_rep != v_rep){
+            rep_list[u_rep] = v_rep;
+            v_node.neighbours.push_back(&u_node);
+            u_node.neighbours.push_back(&v_node);
+            ++edges_in_mst_count;
+            if(edges_in_mst_count >= row_count-1){
+                break;
+            }
+        }
+    }
+
+    Node& root = mst[row_count-1]; // 0 row as root, needed for the qualities outlined in the paper
+    root_mst(A_sparse, root);
+
+    // compute the matrix multiplication with the compressed matrix
+    DenseMatrix C(row_count, std::vector<int>(B_dense_transpose.size(), 0));
+    compute(root, C, B_dense_transpose, std::vector<int>(B_dense_transpose.size(), 0));
+
+    C.pop_back(); // removing the 0 row that was added to A sparse
+    --row_count;
+
+    // check result
+    DenseMatrix gold = dense_matmul(A_dense, B_dense);
+    int mistake_count = equal_dense(C, gold);
+    if (mistake_count == 0) {
+        std::cout << "Correct result!" << std::endl;
+    } else if (mistake_count == -1){
+        std::cout << "Sizes dont match!" << std::endl;
+    }
+    else {
+        std::cout << "Mismatches: " << mistake_count << std::endl;
+    }
+
+    return 0;
+}

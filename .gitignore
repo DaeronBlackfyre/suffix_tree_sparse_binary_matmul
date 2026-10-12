@@ -1,1 +1,29 @@
+
+# VS Code workspace settings
+.vscode/*
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+
+# clangd
+.cache/
+compile_commands.json
+.clangd
+
+# Build output
 build/
+cmake-build-*/
+bin/
+obj/
+*.o
+*.obj
+*.exe
+*.out
+
+# Debug symbols and generated binaries
+*.pdb
+*.ilk
+
+# OS-generated files
+.DS_Store
+Thumbs.db
