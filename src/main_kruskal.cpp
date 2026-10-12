@@ -119,65 +119,76 @@ size_t hamming_distance_simple(const SparseRow& a, const SparseRow& b){
     return hamming_dist;
 }
 
-size_t hamming_distance_exponential(const SparseRow& a, const SparseRow& b){
-    //WIP
-    SparseRow::const_iterator it_a = a.begin();
-    SparseRow::const_iterator it_a_end = a.end();
-    SparseRow::const_iterator it_b = b.begin();
-    SparseRow::const_iterator it_b_end = b.end();
-
-    size_t hamming_dist = 0;
-    size_t jump_size = 1;
-    bool a_fixed = false;
-
-    while(it_a < it_a_end && it_b < it_b_end){
-        if(*it_a == *it_b){
-            ++it_a;
-            ++it_b;
-            jump_size = 1;
+SparseRow::const_iterator binary_search(SparseRow::const_iterator l, SparseRow::const_iterator r, size_t t){
+    while (l <= r){
+        SparseRow::const_iterator m = l + (r-l)/2;
+        if (*m < t){
+            l = m+1;
         }
-        else if (*it_a < *it_b) {
-            if(!a_fixed){
-                hamming_dist += jump_size;
-                jump_size *= 2;
-                if(it_a+jump_size >= it_a_end){
-                    jump_size = it_a_end - 1 - it_a;
-                }
-            }
-            else{
-                if(jump_size == 1){
-                    a_fixed = !a_fixed;
-                    ++hamming_dist;
-                }
-                else{
-                    //binary search
-                }
-            }
-            it_a += jump_size;
+        else if (*m > t) {
+            r = m-1;
         }
         else {
-            if(a_fixed){
-                hamming_dist += jump_size;
-                jump_size *= 2;
-                if(it_b+jump_size >= it_b_end){
-                    jump_size = it_b_end - 1 - it_b;
-                }
-            }
-            else{
-                if(jump_size == 1){
-                    a_fixed = !a_fixed;
-                    ++hamming_dist;
-                }
-                else{
-                    //binary search
-                }
-            }
-            it_b += jump_size;
+            return m;
+        }
+    } 
+    return l;
+}
+
+size_t binary_search(const SparseRow& a, size_t t, size_t l, int r){
+    // returns the index of a with value t, if not found returns the index of the first element that is larger than t
+    size_t m = l;
+    while (l <= r){
+        m = l + (r-l)/2;
+        if(a[m] < t){
+            l = m+1;
+        }
+        else if (a[m] > t) {
+            r = m-1; // if m==0 r might be negative, so use signed type for r
+        }
+        else {
+            return m;
+        }
+    }
+    return l;
+}
+
+size_t exponential_search(const SparseRow& a, size_t t, size_t l){
+    // returns the index of a with value t, if not found returns the index of the first element that is larger than t
+    size_t size = a.size();
+    size_t bound = 1;
+
+    while(l+bound < size && a[l+bound] < t){
+        bound *=2;
+    }
+
+    return binary_search(a, t, l+bound/2, std::min(l+bound, size-1));
+}
+
+size_t hamming_distance_exponential(const SparseRow& a, const SparseRow& b){
+    size_t hamming_dist = 0;
+
+    size_t idx_a = 0;
+    size_t idx_b = 0;
+    while (idx_a < a.size() && idx_b < b.size()) {
+        if(a[idx_a] < b[idx_b]){
+            size_t old_idx_a = idx_a;
+            idx_a = exponential_search(a, b[idx_b], idx_a);
+            hamming_dist += idx_a - old_idx_a;
+        }
+        else if (a[idx_a] > b[idx_b]) {
+            size_t old_idx_b = idx_b;
+            idx_b = exponential_search(b, a[idx_a], idx_b);
+            hamming_dist += idx_b - old_idx_b;
+        }
+        else {
+            ++idx_a;
+            ++idx_b;
         }
     }
 
-    hamming_dist += it_a_end - it_a;
-    hamming_dist += it_b_end - it_b;
+    hamming_dist += a.size() - idx_a;
+    hamming_dist += b.size() - idx_b;
 
     return hamming_dist;
 }
@@ -260,7 +271,7 @@ void compute(const Node& active, DenseMatrix& result, const DenseMatrix& B, cons
 }
 
 int main() {
-    std::cout << "Start!" << std::endl;
+    std::cout << "Start! kruskal, exponential" << std::endl;
 
     // matrix definition, dense
     DenseBinaryMatrix A_dense = {{1,1,0,0,0},{1,1,1,0,0},{0,0,1,0,1},{0,0,1,1,1},{0,0,0,1,0}};
@@ -296,7 +307,7 @@ int main() {
         const SparseRow& row = A_sparse[i];
         
         for (size_t j = i+1; j < row_count; ++j) { // i+1 to avoid i==j
-            size_t dist = hamming_distance_simple(row, A_sparse[j]);
+            size_t dist = hamming_distance_exponential(row, A_sparse[j]);
             edges.push_back(Edge(i,j,dist));
         }
     }
