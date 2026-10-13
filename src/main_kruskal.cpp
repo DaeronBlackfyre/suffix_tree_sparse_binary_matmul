@@ -39,13 +39,15 @@ class Edge{
         // }
 };
 
-DenseMatrix dense_matmul(const DenseBinaryMatrix& A, const DenseMatrix& B) {
+DenseMatrix dense_matmul(const DenseBinaryMatrix& A, const DenseBinaryMatrix& B) {
     size_t rows = A.size();
     size_t mid = A[0].size();
     size_t cols = B[0].size();
     DenseMatrix result(rows, std::vector<int>(cols, 0));
     for (size_t i = 0; i < rows; ++i) {
         for (size_t k = 0; k < mid; ++k) {
+            if(A[i][k] == 0)
+                continue;
             for (size_t j = 0; j < cols; ++j) {
                 result[i][j] += A[i][k] * B[k][j];
             }
@@ -70,6 +72,20 @@ DenseMatrix transpose(const DenseMatrix& M){
     size_t row_count = M.size();
     size_t col_count = M[0].size();
     DenseMatrix T(col_count, std::vector<int>(row_count));
+
+    for(size_t i = 0; i < row_count; ++i){
+        for (size_t j = 0; j < col_count; ++j) {
+            T[j][i] = M[i][j];
+        }
+    }
+    
+    return T;
+}
+
+DenseBinaryMatrix transpose(const DenseBinaryMatrix& M){
+    size_t row_count = M.size();
+    size_t col_count = M[0].size();
+    DenseBinaryMatrix T(col_count, std::vector<bool>(row_count));
 
     for(size_t i = 0; i < row_count; ++i){
         for (size_t j = 0; j < col_count; ++j) {
@@ -117,22 +133,6 @@ size_t hamming_distance_simple(const SparseRow& a, const SparseRow& b){
     hamming_dist += it_b_end - it_b;
 
     return hamming_dist;
-}
-
-SparseRow::const_iterator binary_search(SparseRow::const_iterator l, SparseRow::const_iterator r, size_t t){
-    while (l <= r){
-        SparseRow::const_iterator m = l + (r-l)/2;
-        if (*m < t){
-            l = m+1;
-        }
-        else if (*m > t) {
-            r = m-1;
-        }
-        else {
-            return m;
-        }
-    } 
-    return l;
 }
 
 size_t binary_search(const SparseRow& a, size_t t, size_t l, int r){
@@ -193,6 +193,56 @@ size_t hamming_distance_exponential(const SparseRow& a, const SparseRow& b){
     return hamming_dist;
 }
 
+size_t intersection_search_simple(const SparseRow& a, const SparseRow& b){
+    SparseRow::const_iterator it_a = a.begin();
+    SparseRow::const_iterator it_a_end = a.end();
+    SparseRow::const_iterator it_b = b.begin();
+    SparseRow::const_iterator it_b_end = b.end();
+
+    size_t intersection_count = 0;
+
+    while(it_a != it_a_end && it_b != it_b_end){
+        if(*it_a < *it_b){
+            ++it_a;
+        }
+        else if (*it_a > *it_b) {
+            ++it_b;
+        }
+        else {
+            ++it_a;
+            ++it_b;
+            ++intersection_count;
+        }
+    }
+
+    return intersection_count;
+}
+
+size_t intersection_search_exponential(const SparseRow& a, const SparseRow& b){
+    size_t intersection_count = 0;
+
+    size_t idx_a = 0;
+    size_t idx_b = 0;
+
+    while (idx_a < a.size() && idx_b < b.size()) {
+        if(a[idx_a] < b[idx_b]){
+            size_t old_idx_a = idx_a;
+            idx_a = exponential_search(a, b[idx_b], idx_a);
+        }
+        else if (a[idx_a] > b[idx_b]) {
+            size_t old_idx_b = idx_b;
+            idx_b = exponential_search(b, a[idx_a], idx_b);
+        }
+        else {
+            ++idx_a;
+            ++idx_b;
+            ++intersection_count;
+        }
+    }
+
+    return intersection_count;
+}
+
 Delta subtract_sparse_rows(const SparseRow& a, const SparseRow& b){
     SparseRow::const_iterator it_a = a.begin();
     SparseRow::const_iterator it_a_end = a.end();
@@ -248,46 +298,29 @@ void root_mst(const SparseBinaryMatrix& A_sparse, const Node& root){
     }
 }
 
-void compute(const Node& active, DenseMatrix& result, const DenseMatrix& B, const std::vector<int>& parent_res){
+void compute(const Node& active, DenseMatrix& result, const SparseBinaryMatrix& B_transpose, const std::vector<int>& parent_res){
     size_t idx = active.idx;
     std::vector<int>& sum = result[idx];
 
-    for(size_t i = 0; i < B.size(); ++i){ // maybe flip inner and outer loop? to take more advantage of the sparsity?
-        const auto& b_row = B[i];
+    for(size_t i = 0; i < B_transpose.size(); ++i){
+        const auto& b_col = B_transpose[i];
         // add parent
         sum[i] += parent_res[i];
         // A'B
-        for(const auto& j : active.deltas.delta_pos){
-            sum[i] += b_row[j];
-        }
-        for(const auto& j : active.deltas.delta_neg){
-            sum[i] -= b_row[j];
-        }
+        sum[i] += intersection_search_exponential(active.deltas.delta_pos, b_col);
+        sum[i] -= intersection_search_exponential(active.deltas.delta_neg, b_col);
     }
     
     for (const auto& child : active.neighbours) {
-        compute(*child, result, B, sum);
+        compute(*child, result, B_transpose, sum); // TODO: replace by iterative version to avoid overflowing call stack
     }
 }
 
-int main() {
-    std::cout << "Start! kruskal, exponential" << std::endl;
+SparseBinaryMatrix sparsify(const DenseBinaryMatrix& m){
+    SparseBinaryMatrix A_sparse(m.size(), SparseRow());       //row_count+1 for 0 row. TODO: try preallocating more space for the index rows
 
-    // matrix definition, dense
-    DenseBinaryMatrix A_dense = {{1,1,0,0,0},{1,1,1,0,0},{0,0,1,0,1},{0,0,1,1,1},{0,0,0,1,0}};
-    DenseMatrix B_dense = {{1,1,0,0,0},{1,1,1,0,0},{0,0,1,0,1},{0,0,1,1,1},{0,0,0,1,0}};
-
-    size_t row_count = A_dense.size();
-    if(row_count == 0) {std::cerr << "Matrix A has no rows" << std::endl; return 1;} // TODO: look up how usually input gets checked
-    //size_t col_count = A_dense[0].size();
-
-    DenseMatrix B_dense_transpose = transpose(B_dense);
-
-    // transform to sparse representation
-    SparseBinaryMatrix A_sparse(row_count+1, SparseRow());       //row_count+1 for 0 row. TODO: try preallocating more space for the index rows
-
-    for (size_t i = 0; i < row_count; ++i) {
-        const std::vector<bool>& dense_row = A_dense[i];
+    for (size_t i = 0; i < m.size(); ++i) {
+        const std::vector<bool>& dense_row = m[i];
         SparseRow& sparse_row = A_sparse[i];
 
         for (size_t j = 0; j < dense_row.size(); ++j) {
@@ -296,8 +329,29 @@ int main() {
             }
         }
     }
+    return A_sparse;
+}
+
+int main() {
+    std::cout << "Start! kruskal, intersection search, exponential" << std::endl;
+
+    // matrix definition, dense
+    DenseBinaryMatrix A_dense = {{1,1,0,0,0},{1,1,1,0,0},{0,0,1,0,1},{0,0,1,1,1},{0,0,0,1,0}};
+    DenseBinaryMatrix B_dense = {{1,1,0,0,0},{1,1,1,0,0},{0,0,1,0,1},{0,0,1,1,1},{0,0,0,1,0}};
+
+    size_t row_count = A_dense.size();
+    if(row_count == 0) {std::cerr << "Matrix A has no rows" << std::endl; return 1;} // TODO: look up how usually input gets checked
+    //size_t col_count = A_dense[0].size();
+
+    DenseBinaryMatrix B_dense_transpose = transpose(B_dense);
+
+    // transform to sparse representation
+    SparseBinaryMatrix A_sparse = sparsify(A_dense);
+    SparseBinaryMatrix B_sparse_transpose = sparsify(B_dense_transpose);
 
     // add 0 row to A_sparse
+    A_sparse.reserve(A_sparse.size()+1);//TODO: do this directly in init
+    A_sparse.push_back(SparseRow());
     ++row_count;
 
     // compute the MST
@@ -346,7 +400,7 @@ int main() {
 
     // compute the matrix multiplication with the compressed matrix
     DenseMatrix C(row_count, std::vector<int>(B_dense_transpose.size(), 0));
-    compute(root, C, B_dense_transpose, std::vector<int>(B_dense_transpose.size(), 0));
+    compute(root, C, B_sparse_transpose, std::vector<int>(B_dense_transpose.size(), 0));
 
     C.pop_back(); // removing the 0 row that was added to A sparse
     --row_count;
