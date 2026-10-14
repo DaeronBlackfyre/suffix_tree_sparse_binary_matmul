@@ -20,6 +20,10 @@ obj/
 *.exe
 *.out
 
+# Generated benchmark results
+results/
+*.csv.tmp
+
 # Debug symbols and generated binaries
 *.pdb
 *.ilk
