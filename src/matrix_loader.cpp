@@ -4,28 +4,29 @@
 #include <sstream>
 
 DenseBinaryMatrix load_matrix(){
-    std::fstream fin;
+    std::ifstream fin;
     SparseBinaryMatrix res;
+    std::string filename = "../data/matrix_5_5.csv";
 
-    // Open an existing file
-    fin.open("../data/matrix_5_5.csv", std::ios::in);
+    fin.open(filename, std::ios::in);
+
+    if (!fin.is_open()) {
+        throw std::runtime_error("Could not open matrix file: " + filename);
+    }
 
     DenseBinaryMatrix m;
     std::vector<bool> row;
     std::string line, word, temp;
-    int col_count = 0;
+
+    size_t col_count = 0;
     bool first = true;
 
-    while (fin >> temp)
-    {
+    while (std::getline(fin, line)){
         row.clear();
-        //getline(fin, line);
-        line = temp;
 
         std::stringstream s(line);
 
-        while (getline(s, word, ','))
-        {
+        while (getline(s, word, ',')){
             row.push_back(word == "1");
         }
 
@@ -37,9 +38,19 @@ DenseBinaryMatrix load_matrix(){
                 first = false;
             }
             else{
-                std::cout << "Not all rows have the same length! first row: " << col_count << ", this row: " << row.size() << std::endl;
+                std::ostringstream ss;
+                ss << "Not all rows have the same length! first row: " << col_count << ", this row: " << row.size();
+                throw std::runtime_error(ss.str());
             }
         }
+    }
+
+    if (fin.bad()) {
+        throw std::runtime_error("Error while reading matrix file: " + filename);
+    }
+
+    if (m.empty()) {
+        throw std::runtime_error("Matrix file contains no data: " + filename);
     }
 
     fin.close();
