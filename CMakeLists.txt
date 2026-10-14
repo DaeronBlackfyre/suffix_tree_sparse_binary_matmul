@@ -10,14 +10,11 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-# Main benchmark executable.
-add_executable(matrix_benchmark
-    src/main.cpp
-    src/matrix_loader.cpp
-    src/multiplication_two_pointer.cpp
-    src/multiplication_exponential.cpp
-    src/multiplication_suffix_tree.cpp
+file(GLOB SOURCES CONFIGURE_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp"
 )
+
+add_executable(matrix_benchmark ${SOURCES})
 
 # Allow source files to include headers from src/.
 target_include_directories(matrix_benchmark

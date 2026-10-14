@@ -1,0 +1,74 @@
+#include "matrix_util.hpp"
+
+DenseMatrix transpose(const DenseMatrix& m){
+    size_t row_count = m.size();
+    size_t col_count = m[0].size();
+    DenseMatrix T(col_count, std::vector<int>(row_count));
+
+    for(size_t i = 0; i < row_count; ++i){
+        for (size_t j = 0; j < col_count; ++j) {
+            T[j][i] = m[i][j];
+        }
+    }
+    
+    return T;
+}
+
+DenseBinaryMatrix transpose(const DenseBinaryMatrix& m){
+    size_t row_count = m.size();
+    size_t col_count = m[0].size();
+    DenseBinaryMatrix T(col_count, std::vector<bool>(row_count));
+
+    for(size_t i = 0; i < row_count; ++i){
+        for (size_t j = 0; j < col_count; ++j) {
+            T[j][i] = m[i][j];
+        }
+    }
+    
+    return T;
+}
+
+SparseBinaryMatrix sparsify(const DenseBinaryMatrix& m){
+    SparseBinaryMatrix A_sparse(m.size(), SparseRow());       //row_count+1 for 0 row. TODO: try preallocating more space for the index rows
+
+    for (size_t i = 0; i < m.size(); ++i) {
+        const std::vector<bool>& dense_row = m[i];
+        SparseRow& sparse_row = A_sparse[i];
+
+        for (size_t j = 0; j < dense_row.size(); ++j) {
+            if (dense_row[j] == 1) {
+                sparse_row.push_back(j);
+            }
+        }
+    }
+    return A_sparse;
+}
+
+DenseMatrix dense_matmul(const DenseBinaryMatrix& A, const DenseBinaryMatrix& B) {
+    size_t rows = A.size();
+    size_t mid = A[0].size();
+    size_t cols = B[0].size();
+    DenseMatrix result(rows, std::vector<int>(cols, 0));
+    for (size_t i = 0; i < rows; ++i) {
+        for (size_t k = 0; k < mid; ++k) {
+            if(A[i][k] == 0)
+                continue;
+            for (size_t j = 0; j < cols; ++j) {
+                result[i][j] += A[i][k] * B[k][j];
+            }
+        }
+    }
+    return result;
+}
+
+int equal_dense(const DenseMatrix& A, const DenseMatrix& B) {
+    int count = 0;
+    if (A.size() != B.size()) return -1;
+    for (size_t i = 0; i < A.size(); ++i) {
+        if (A[i].size() != B[i].size()) return -1;
+        for (size_t j = 0; j < A[i].size(); ++j) {
+            if (A[i][j] != B[i][j]) ++count;
+        }
+    }
+    return count;
+}

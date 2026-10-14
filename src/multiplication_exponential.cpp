@@ -1,2 +1,54 @@
+#include "multiplication_exponential.hpp"
 
+size_t binary_search(const SparseRow& a, size_t t, size_t l, int r){
+    // returns the index of a with value t, if not found returns the index of the first element that is larger than t
+    size_t m = l;
+    while (l <= r){
+        m = l + (r-l)/2;
+        if(a[m] < t){
+            l = m+1;
+        }
+        else if (a[m] > t) {
+            r = m-1; // if m==0 r might be negative, so use signed type for r
+        }
+        else {
+            return m;
+        }
+    }
+    return l;
+}
 
+size_t exponential_search(const SparseRow& a, size_t t, size_t l){
+    // returns the index of a with value t, if not found returns the index of the first element that is larger than t
+    size_t size = a.size();
+    size_t bound = 1;
+
+    while(l+bound < size && a[l+bound] < t){
+        bound *=2;
+    }
+
+    return binary_search(a, t, l+bound/2, std::min(l+bound, size-1));
+}
+
+size_t intersection_exponential(const SparseRow& a, const SparseRow& b){
+    size_t intersection_count = 0;
+
+    size_t idx_a = 0;
+    size_t idx_b = 0;
+
+    while (idx_a < a.size() && idx_b < b.size()) {
+        if(a[idx_a] < b[idx_b]){
+            idx_a = exponential_search(a, b[idx_b], idx_a);
+        }
+        else if (a[idx_a] > b[idx_b]) {
+            idx_b = exponential_search(b, a[idx_a], idx_b);
+        }
+        else {
+            ++idx_a;
+            ++idx_b;
+            ++intersection_count;
+        }
+    }
+
+    return intersection_count;
+}

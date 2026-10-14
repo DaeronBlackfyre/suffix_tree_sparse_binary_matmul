@@ -1,0 +1,8 @@
+#pragma once
+#include "matrix_types.hpp"
+
+DenseMatrix transpose(const DenseMatrix& m);
+DenseBinaryMatrix transpose(const DenseBinaryMatrix& m);
+SparseBinaryMatrix sparsify(const DenseBinaryMatrix& m);
+DenseMatrix dense_matmul(const DenseBinaryMatrix& A, const DenseBinaryMatrix& B);
+int equal_dense(const DenseMatrix& A, const DenseMatrix& B);
