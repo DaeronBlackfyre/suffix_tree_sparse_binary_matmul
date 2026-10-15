@@ -19,6 +19,13 @@
           "ignoreFailures": true
         }
       ]
+    },
+    {
+      "name": "CMake: CMake Script",
+      "type": "cmake",
+      "request": "launch",
+      "cmakeDebugType": "script",
+      "scriptPath": "${file}"
     }
   ]
 }

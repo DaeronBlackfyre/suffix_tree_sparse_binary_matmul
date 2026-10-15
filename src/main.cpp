@@ -4,6 +4,7 @@
 #include "matrix_util.hpp"
 #include "multiplication_two_pointer.hpp"
 #include "multiplication_exponential.hpp"
+#include "multiplication_suffix_tree.hpp"
 
 #include <cstddef>
 #include <iostream>
@@ -20,7 +21,7 @@ template <typename IntersectionFunction> DenseMatrix multiply_with_intersection(
 
 int main(int argc, char* argv[]){
     std::cout << "Start" << std::endl;
-    // parse arguments
+    // TODO: parse arguments
 
     DenseBinaryMatrix a_dense = load_matrix();
     DenseBinaryMatrix b_dense = a_dense;
