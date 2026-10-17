@@ -42,10 +42,10 @@ public:
     Node(size_t parent, size_t depth, std::vector< size_t> represents) : parent_id(parent), depth(depth), represents_start_offset(0), represents(represents){}
 };
 
-size_t insert(std::vector<size_t> suffix, std::vector<Node>& tree){
+size_t insert(const std::vector<size_t> suffix, size_t suffix_offset, std::vector<Node>& tree){
     // inserts the given suffix into the tree, returns the index of the inserted leaf
     size_t current_id = 0;
-    size_t i_suffix = 0;
+    size_t i_suffix = suffix_offset;
     bool found_match = true;
     while (found_match){
         found_match = false;
@@ -78,7 +78,7 @@ size_t insert(std::vector<size_t> suffix, std::vector<Node>& tree){
                     size_t new_id = tree.size();
                     tree.push_back(Node(
                         current_id, 
-                        tree[child_id].depth-i_represents, 
+                        tree[current_id].depth+i_represents, 
                         std::vector<size_t>(tree[child_id].represents.begin()+offset, tree[child_id].represents.begin()+offset+i_represents)));
 
                     // update parents
@@ -103,7 +103,7 @@ size_t insert(std::vector<size_t> suffix, std::vector<Node>& tree){
                         new_id, 
                         tree[new_id].depth + suffix.size() - i_suffix, 
                         std::vector<size_t>(suffix.begin() + i_suffix, suffix.end())));
-                    tree[current_id].children_ids.push_back(leaf_id);
+                    tree[new_id].children_ids.push_back(leaf_id);
                     return leaf_id;
                 }
             }
@@ -124,7 +124,7 @@ void add_to_tree(const SparseBinaryMatrix& m, std::vector<Node>& tree, std::vect
     for (size_t row_id = 0; row_id < m.size(); ++row_id) {
         std::vector<size_t> row_leaves;
         for (size_t suffix_start = 0; suffix_start < m[row_id].size(); ++suffix_start) {
-            size_t leaf_id = insert(std::vector<size_t>(m[row_id].begin()+suffix_start, m[row_id].end()), tree);
+            size_t leaf_id = insert(m[row_id], suffix_start, tree);
             row_leaves.push_back(leaf_id);
         }
         leaves.push_back(row_leaves);
