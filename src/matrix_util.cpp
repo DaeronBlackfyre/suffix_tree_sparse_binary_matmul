@@ -1,6 +1,4 @@
 #include "matrix_util.hpp"
-#include "matrix_types.hpp"
-#include <iostream>
 
 DenseMatrix transpose(const DenseMatrix& m){
     size_t row_count = m.size();

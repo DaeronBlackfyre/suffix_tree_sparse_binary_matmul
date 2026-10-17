@@ -1,5 +1,7 @@
 #pragma once
 #include "matrix_types.hpp"
+#include "matrix_types.hpp"
+#include <iostream>
 
 DenseMatrix transpose(const DenseMatrix& m);
 DenseBinaryMatrix transpose(const DenseBinaryMatrix& m);
