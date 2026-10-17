@@ -25,3 +25,13 @@ size_t intersection_two_pointer(const SparseRow& a, const SparseRow& b){
 
     return intersection_count;
 }
+
+DenseMatrix multiply_two_pointer(const SparseBinaryMatrix& a, const SparseBinaryMatrix& b_t){
+    DenseMatrix c(a.size(), std::vector<int>(b_t.size(), 0));
+    for(size_t i = 0; i < a.size(); ++i){
+        for (size_t j = 0; j < b_t.size(); ++j) {
+            c[i][j] = intersection_two_pointer(a[i], b_t[j]);
+        }
+    }
+    return c;
+}

@@ -1,4 +1,6 @@
 #include "matrix_util.hpp"
+#include "matrix_types.hpp"
+#include <iostream>
 
 DenseMatrix transpose(const DenseMatrix& m){
     size_t row_count = m.size();
@@ -71,4 +73,17 @@ int equal_dense(const DenseMatrix& A, const DenseMatrix& B) {
         }
     }
     return count;
+}
+
+void verify(const DenseBinaryMatrix& a_dense, const DenseBinaryMatrix& b_dense, const DenseMatrix& to_test){
+    DenseMatrix correct = dense_matmul(a_dense, b_dense);
+    int mistake_count = equal_dense(to_test, correct);
+    if (mistake_count == 0) {
+        std::cout << "Correct result!" << std::endl;
+    } else if (mistake_count == -1){
+        std::cout << "Sizes dont match!" << std::endl;
+    }
+    else {
+        std::cout << "Mismatches: " << mistake_count << std::endl;
+    }
 }

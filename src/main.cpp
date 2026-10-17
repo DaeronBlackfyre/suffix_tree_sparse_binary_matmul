@@ -9,16 +9,6 @@
 #include <cstddef>
 #include <iostream>
 
-template <typename IntersectionFunction> DenseMatrix multiply_with_intersection(const SparseBinaryMatrix& a, const SparseBinaryMatrix& b_t, IntersectionFunction intersection){
-    DenseMatrix c(a.size(), std::vector<int>(b_t.size(), 0));
-    for(size_t i = 0; i < a.size(); ++i){
-        for (size_t j = 0; j < b_t.size(); ++j) {
-            c[i][j] = intersection(a[i], b_t[j]);
-        }
-    }
-    return c;
-}
-
 int main(int argc, char* argv[]){
     std::cout << "Start" << std::endl;
     // TODO: parse arguments
@@ -38,18 +28,11 @@ int main(int argc, char* argv[]){
     SparseBinaryMatrix a_sparse = sparsify(a_dense);
     SparseBinaryMatrix b_sparse_transpose = sparsify(transpose(b_dense));
 
-    DenseMatrix C = multiply_with_intersection(a_sparse, b_sparse_transpose, intersection_exponential);
+    DenseMatrix c_dense_two_pointer = multiply_two_pointer(a_sparse, b_sparse_transpose);
+    DenseMatrix c_dense_exponential = multiply_exponential(a_sparse, b_sparse_transpose);
 
-    DenseMatrix gold = dense_matmul(a_dense, b_dense);
-    int mistake_count = equal_dense(C, gold);
-    if (mistake_count == 0) {
-        std::cout << "Correct result!" << std::endl;
-    } else if (mistake_count == -1){
-        std::cout << "Sizes dont match!" << std::endl;
-    }
-    else {
-        std::cout << "Mismatches: " << mistake_count << std::endl;
-    }
+    verify(a_dense, b_dense, c_dense_two_pointer);
+    verify(a_dense, b_dense, c_dense_exponential);
 
     return 0;
 }
