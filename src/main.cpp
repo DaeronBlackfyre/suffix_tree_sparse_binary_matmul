@@ -30,9 +30,11 @@ int main(int argc, char* argv[]){
 
     DenseMatrix c_dense_two_pointer = multiply_two_pointer(a_sparse, b_sparse_transpose);
     DenseMatrix c_dense_exponential = multiply_exponential(a_sparse, b_sparse_transpose);
+    DenseMatrix c_dense_suffix_tree = multiply_suffix_tree(a_sparse, b_sparse_transpose);
 
     verify(a_dense, b_dense, c_dense_two_pointer);
     verify(a_dense, b_dense, c_dense_exponential);
+    verify(a_dense, b_dense, c_dense_suffix_tree);
 
     return 0;
 }
