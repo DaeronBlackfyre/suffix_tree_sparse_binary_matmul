@@ -102,7 +102,52 @@ void add_to_tree(const SparseBinaryMatrix& m, std::vector<Node>& tree, std::vect
     }
 }
 
+size_t lca(size_t a, size_t b, const std::vector<Node>& tree){
+    while(true){
+        if (tree[a].depth == 0 || tree[b].depth == 0) { // TODO: test how this affects performance
+            return 0;
+        }
+        else if(a == b){
+            return b;
+        }
+        else if(tree[a].depth < tree[b].depth){
+            b = tree[b].parent_id;
+        }
+        else {
+            a = tree[a].parent_id;
+        }
+    }
+}
 
+size_t lcp(size_t a, size_t b, const std::vector<Node>& tree){
+    return tree[lca(a,b,tree)].depth;
+}
+
+size_t multiply_row_col(const SparseRow& a, const SparseRow b, const std::vector<size_t>& a_leaves, const std::vector<size_t>& b_leaves, const std::vector<Node>& tree){
+    size_t sum = 0;
+
+    size_t a_it = 0, b_it = 0;
+    while(a_it < a_leaves.size() && b_it < b_leaves.size()){
+        size_t t = lcp(a_leaves[a_it], b_leaves[b_it], tree);
+        if(t == 0){
+            // prefixes dont match -> advance "smaller" string
+            if(a[a_it] < b[b_it]){
+                ++a_it;
+            }
+            else {
+                ++b_it;
+            }
+        }
+        else {
+            // found a prefix match, advance both by the length
+            sum += t;
+            a_it += t;
+            b_it += t;
+        }
+    }
+
+    return sum;
+}
 
 DenseMatrix multiply_suffix_tree(const SparseBinaryMatrix& a, const SparseBinaryMatrix& b_t){
     std::vector<Node> tree(1, Node(0, 0, std::vector<size_t>()));
@@ -111,8 +156,15 @@ DenseMatrix multiply_suffix_tree(const SparseBinaryMatrix& a, const SparseBinary
     add_to_tree(a, tree, a_leaves);
     add_to_tree(b_t, tree, b_leaves);
 
-    return DenseMatrix();
+    DenseMatrix res;
+
+    for(size_t i = 0; i < a_leaves.size(); ++i){
+        std::vector<int> res_row;
+        for(size_t j = 0; j < b_leaves.size(); ++j){
+            res_row.push_back(multiply_row_col(a[i], b_t[j], a_leaves[i], b_leaves[j], tree));
+        }
+        res.push_back(res_row);
+    }
+
+    return res;
 }
-
-
-
