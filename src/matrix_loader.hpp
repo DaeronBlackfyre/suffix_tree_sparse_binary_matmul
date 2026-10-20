@@ -5,4 +5,4 @@
 #include <iostream>
 #include <sstream>
 
-DenseBinaryMatrix load_matrix();
+DenseBinaryMatrix load_matrix(size_t x, size_t y, float density);

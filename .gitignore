@@ -24,6 +24,8 @@ obj/
 results/
 *.csv.tmp
 
+data/
+
 # Debug symbols and generated binaries
 *.pdb
 *.ilk
