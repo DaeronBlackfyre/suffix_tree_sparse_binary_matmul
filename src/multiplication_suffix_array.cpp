@@ -1,14 +1,5 @@
-#include "multiplication_suffix_tree.hpp"
-#include "matrix_types.hpp"
-#include <algorithm>
-#include <cassert>
-#include <cmath>
-#include <csignal>
-#include <cstddef>
-#include <iterator>
-#include <optional>
-#include <stdexcept>
-#include <vector>
+#include "multiplication_suffix_array.hpp"
+// Kasai's algorithm
 
 struct RowInfo{
     size_t start, length;
@@ -314,7 +305,7 @@ size_t range_min(const RMQ& rmq, size_t l, size_t r){
 
     size_t interval_length = r - l + 1;
     size_t level = rmq.floor_log[interval_length];
-    size_t block_length = 2 ^ level;
+    size_t block_length = 1 << level;
 
     size_t left_minimum = rmq.table[level][l];
 
@@ -386,7 +377,7 @@ DenseMatrix multiply_suffix_array(const SparseBinaryMatrix& a, const SparseBinar
     DenseMatrix res;
 
     for(size_t i = 0; i < a.size(); ++i){
-        std::vector<size_t> res_row;
+        std::vector<int> res_row;
         for(size_t j = 0; j < b_t.size(); ++j){
             size_t sum = 0;
             size_t a_it = 0, b_it = 0;

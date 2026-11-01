@@ -5,6 +5,7 @@
 #include "multiplication_two_pointer.hpp"
 #include "multiplication_exponential.hpp"
 #include "multiplication_suffix_tree.hpp"
+#include "multiplication_suffix_array.hpp"
 
 #include <chrono>
 #include <cstddef>
@@ -14,7 +15,7 @@ int main(/*int argc, char* argv[]*/){
     std::cout << "Start" << std::endl;
     // TODO: parse arguments
 
-    size_t m = 1024*2, n = 1024*16, p = 1024*2;
+    size_t m = 1024*10, n = 1024*3, p = 1024*2;
     float density = 0.0001;
 
     std::cout << "Config: m: " << m << ", n: " << n << ", p: " << p << ", density: " << density << std::endl;
@@ -49,7 +50,12 @@ int main(/*int argc, char* argv[]*/){
     auto stop_suffix_tree = std::chrono::high_resolution_clock::now();
     std::cout << "Suffix Tree: " << duration_cast<std::chrono::milliseconds>(stop_suffix_tree - start_suffix_tree).count() << "ms" << std::endl;
 
-    verify(a_dense, b_dense, std::vector<DenseMatrix>{c_dense_two_pointer, c_dense_exponential, c_dense_suffix_tree});
+    auto start_suffix_array = std::chrono::high_resolution_clock::now();
+    DenseMatrix c_dense_suffix_array = multiply_suffix_array(a_sparse, b_sparse_transpose);
+    auto stop_suffix_array = std::chrono::high_resolution_clock::now();
+    std::cout << "Suffix Tree: " << duration_cast<std::chrono::milliseconds>(stop_suffix_array - start_suffix_array).count() << "ms" << std::endl;
+
+    verify(a_dense, b_dense, {c_dense_two_pointer, c_dense_exponential, c_dense_suffix_tree, c_dense_suffix_array});
 
     return 0;
 }

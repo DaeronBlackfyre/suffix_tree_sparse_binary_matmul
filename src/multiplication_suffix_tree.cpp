@@ -123,7 +123,7 @@ size_t lcp(size_t a, size_t b, const std::vector<Node>& tree){
     return tree[lca(a,b,tree)].depth;
 }
 
-size_t multiply_row_col(const SparseRow& a, const SparseRow b, const std::vector<size_t>& a_leaves, const std::vector<size_t>& b_leaves, const std::vector<Node>& tree){
+size_t multiply_row_col(const SparseRow& a, const SparseRow& b, const std::vector<size_t>& a_leaves, const std::vector<size_t>& b_leaves, const std::vector<Node>& tree){
     size_t sum = 0;
 
     size_t a_it = 0, b_it = 0;

@@ -1,6 +1,6 @@
 #include "multiplication_exponential.hpp"
 
-size_t binary_search(const SparseRow& a, size_t t, size_t l, int r){
+size_t binary_search(const SparseRow& a, size_t t, int l, int r){
     // returns the index of a with value t, if not found returns the index of the first element that is larger than t
     size_t m = l;
     while (l <= r){
