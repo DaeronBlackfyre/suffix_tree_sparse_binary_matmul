@@ -1,5 +1,8 @@
 #include "matrix_util.hpp"
-#include <vector>
+#include "matrix_types.hpp"
+#include <iostream>
+#include <chrono>
+#include <algorithm>
 
 DenseMatrix transpose(const DenseMatrix& m){
     size_t row_count = m.size();
@@ -29,20 +32,16 @@ DenseBinaryMatrix transpose(const DenseBinaryMatrix& m){
     return T;
 }
 
-SparseBinaryMatrix sparsify(const DenseBinaryMatrix& m){
-    SparseBinaryMatrix A_sparse(m.size(), SparseRow());       //row_count+1 for 0 row. TODO: try preallocating more space for the index rows
+LoadedBinarySparseBinaryMatrix transpose(const LoadedBinarySparseBinaryMatrix& m){
+    SparseBinaryMatrix t(m.column_count, std::vector<size_t>());
 
-    for (size_t i = 0; i < m.size(); ++i) {
-        const std::vector<bool>& dense_row = m[i];
-        SparseRow& sparse_row = A_sparse[i];
-
-        for (size_t j = 0; j < dense_row.size(); ++j) {
-            if (dense_row[j] == 1) {
-                sparse_row.push_back(j);
-            }
+    for(size_t i = 0; i < m.rows.size(); ++i){
+        for (size_t j = 0; j < m.rows[i].size(); ++j) {
+            t[m.rows[i][j]].push_back(i);
         }
     }
-    return A_sparse;
+    
+    return LoadedBinarySparseBinaryMatrix(m.column_count, m.row_count, t);
 }
 
 DenseMatrix dense_matmul(const DenseBinaryMatrix& A, const DenseBinaryMatrix& B) {
@@ -87,8 +86,7 @@ void verify(const DenseBinaryMatrix& a_dense, const DenseBinaryMatrix& b_dense, 
     }
 }
 
-void verify(const DenseBinaryMatrix& a_dense, const DenseBinaryMatrix& b_dense, const std::vector<DenseMatrix>& to_test){
-    DenseMatrix correct = dense_matmul(a_dense, b_dense);
+void verify(const DenseMatrix correct, const std::vector<DenseMatrix>& to_test){
     for (const auto& t : to_test) {
         int mistake_count = equal_dense(t, correct);
         if (mistake_count == 0) {
@@ -100,4 +98,12 @@ void verify(const DenseBinaryMatrix& a_dense, const DenseBinaryMatrix& b_dense, 
             std::cout << "Mismatches: " << mistake_count << std::endl;
         }
     }
+}
+
+void verify(const DenseBinaryMatrix& a_dense, const DenseBinaryMatrix& b_dense, const std::vector<DenseMatrix>& to_test){
+    auto start_dense = std::chrono::high_resolution_clock::now();
+    const DenseMatrix correct = dense_matmul(a_dense, b_dense);
+    auto stop_dense = std::chrono::high_resolution_clock::now();
+    std::cout << "Dense: " << duration_cast<std::chrono::milliseconds>(stop_dense - start_dense).count() << "ms" << std::endl;
+    verify(correct, to_test);
 }

@@ -7,5 +7,3 @@
 
 //size_t intersection_suffix_tree(const SparseRow& a, const SparseRow& b);
 DenseMatrix multiply_suffix_tree(const SparseBinaryMatrix& a, const SparseBinaryMatrix& b_t);
-
-

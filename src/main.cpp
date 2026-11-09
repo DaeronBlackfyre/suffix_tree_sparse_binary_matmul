@@ -15,25 +15,44 @@ int main(/*int argc, char* argv[]*/){
     std::cout << "Start" << std::endl;
     // TODO: parse arguments
 
-    size_t m = 1024*10, n = 1024*3, p = 1024*2;
-    float density = 0.0001;
+    // size_t m = 1024*10, n = 1024*13, p = 1024*9;
+    // float density = 0.0001;
+    // float cluster_factor = 0;
 
-    std::cout << "Config: m: " << m << ", n: " << n << ", p: " << p << ", density: " << density << std::endl;
+    // std::cout << "Config: m: " << m << ", n: " << n << ", p: " << p << ", density: " << density << ", cluster_factor: " << cluster_factor << std::endl;
 
-    DenseBinaryMatrix a_dense = load_matrix(m, n, density);
-    DenseBinaryMatrix b_dense = load_matrix(n, p, density);
+    // DenseBinaryMatrix a_dense = load_cluster_matrix(m, n, density, cluster_factor);
+    // DenseBinaryMatrix b_dense = load_cluster_matrix(n, p, density, cluster_factor);
 
-    if(a_dense.empty() || b_dense.empty()){
-        std::cout << "matrices are empty" << std::endl;
-        return 1;
-    }
-    if(a_dense.at(0).size() != b_dense.size()){
-        std::cout << "matrix sizes mismatch, a rows " << a_dense.at(0).size() << " b col " << b_dense.size() << std::endl;
-        return 1;
-    }
+    // if(a_dense.empty() || b_dense.empty()){
+    //     std::cout << "matrices are empty" << std::endl;
+    //     return 1;
+    // }
+    // if(a_dense.at(0).size() != b_dense.size()){
+    //     std::cout << "matrix sizes mismatch, a rows " << a_dense.at(0).size() << " b col " << b_dense.size() << std::endl;
+    //     return 1;
+    // }
 
-    SparseBinaryMatrix a_sparse = sparsify(a_dense);
-    SparseBinaryMatrix b_sparse_transpose = sparsify(transpose(b_dense));
+    // SparseBinaryMatrix a_sparse = sparsify(a_dense);
+    // SparseBinaryMatrix b_sparse_transpose = sparsify(transpose(b_dense));
+
+    // LoadedSparseBinaryMatrix amazon =
+    //     matrix_io::load_edge_list("data/amazon0312.txt"); // too large for my memory
+
+    // LoadedSparseBinaryMatrix web =
+    //     matrix_io::load_edge_list("data/web-Google.txt"); // cant hold the resulting matrix in memory. TODO: pass col amount to computations so that they can init result matrix with proper col amount
+
+    // LoadedBinarySparseBinaryMatrix wiki =
+    //     matrix_io::load_edge_list("data/wiki-Vote.txt");
+
+    // LoadedSparseBinaryMatrix roads =
+    //     matrix_io::load_edge_list("data/roadNet-CA.txt"); // resulting matrix also too large
+
+    LoadedBinarySparseBinaryMatrix prefix_friendly = generate_prefix_friendly_matrix(1024*10, 1024*3, 0.1, 256);
+
+    const SparseBinaryMatrix& a_sparse = prefix_friendly.rows;
+    const SparseBinaryMatrix b_sparse_transpose = transpose(prefix_friendly).rows;
+    std::cout << "A" << " x " << "A^T" << std::endl;
 
     auto start_two_pointer = std::chrono::high_resolution_clock::now();
     DenseMatrix c_dense_two_pointer = multiply_two_pointer(a_sparse, b_sparse_transpose);
@@ -45,17 +64,17 @@ int main(/*int argc, char* argv[]*/){
     auto stop_exponential = std::chrono::high_resolution_clock::now();
     std::cout << "Exponential: " << duration_cast<std::chrono::milliseconds>(stop_exponential - start_exponential).count() << "ms" << std::endl;
 
-    auto start_suffix_tree = std::chrono::high_resolution_clock::now();
-    DenseMatrix c_dense_suffix_tree = multiply_suffix_tree(a_sparse, b_sparse_transpose);
-    auto stop_suffix_tree = std::chrono::high_resolution_clock::now();
-    std::cout << "Suffix Tree: " << duration_cast<std::chrono::milliseconds>(stop_suffix_tree - start_suffix_tree).count() << "ms" << std::endl;
+    // auto start_suffix_tree = std::chrono::high_resolution_clock::now();
+    // DenseMatrix c_dense_suffix_tree = multiply_suffix_tree(a_sparse, b_sparse_transpose);
+    // auto stop_suffix_tree = std::chrono::high_resolution_clock::now();
+    // std::cout << "Suffix Tree: " << duration_cast<std::chrono::milliseconds>(stop_suffix_tree - start_suffix_tree).count() << "ms" << std::endl;
 
     auto start_suffix_array = std::chrono::high_resolution_clock::now();
     DenseMatrix c_dense_suffix_array = multiply_suffix_array(a_sparse, b_sparse_transpose);
     auto stop_suffix_array = std::chrono::high_resolution_clock::now();
-    std::cout << "Suffix Tree: " << duration_cast<std::chrono::milliseconds>(stop_suffix_array - start_suffix_array).count() << "ms" << std::endl;
+    std::cout << "Suffix Array: " << duration_cast<std::chrono::milliseconds>(stop_suffix_array - start_suffix_array).count() << "ms" << std::endl;
 
-    verify(a_dense, b_dense, {c_dense_two_pointer, c_dense_exponential, c_dense_suffix_tree, c_dense_suffix_array});
+    verify(c_dense_two_pointer, {c_dense_exponential, /*c_dense_suffix_tree,*/ c_dense_suffix_array});
 
     return 0;
 }
