@@ -22,6 +22,10 @@ target_include_directories(matrix_benchmark
         ${CMAKE_CURRENT_SOURCE_DIR}/src
 )
 
+find_package(OpenMP REQUIRED)
+
+target_link_libraries(matrix_benchmark PRIVATE OpenMP::OpenMP_CXX)
+
 # Compiler warnings.
 if(MSVC)
     target_compile_options(matrix_benchmark PRIVATE

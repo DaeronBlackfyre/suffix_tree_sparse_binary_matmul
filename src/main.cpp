@@ -6,6 +6,7 @@
 #include "multiplication_exponential.hpp"
 #include "multiplication_suffix_tree.hpp"
 #include "multiplication_suffix_array.hpp"
+#include "omp.h"
 
 #include <chrono>
 #include <cstddef>
@@ -14,15 +15,21 @@
 int main(/*int argc, char* argv[]*/){
     std::cout << "Start" << std::endl;
     // TODO: parse arguments
+    
+    #pragma omp parallel
+    {
+        #pragma omp single
+        std::cout << "Amount of threads: " << omp_get_num_threads() << std::endl;
+    }
 
-    // size_t m = 1024*10, n = 1024*13, p = 1024*9;
-    // float density = 0.0001;
+    // size_t m = 1024*4, n = 1024*4, p = 1024*4;
+    // float density = 0.01;
     // float cluster_factor = 0;
 
     // std::cout << "Config: m: " << m << ", n: " << n << ", p: " << p << ", density: " << density << ", cluster_factor: " << cluster_factor << std::endl;
 
-    // DenseBinaryMatrix a_dense = load_cluster_matrix(m, n, density, cluster_factor);
-    // DenseBinaryMatrix b_dense = load_cluster_matrix(n, p, density, cluster_factor);
+    // DenseBinaryMatrix a_dense = load_matrix(m, n, density);
+    // DenseBinaryMatrix b_dense = load_matrix(n, p, density);
 
     // if(a_dense.empty() || b_dense.empty()){
     //     std::cout << "matrices are empty" << std::endl;
@@ -48,33 +55,46 @@ int main(/*int argc, char* argv[]*/){
     // LoadedSparseBinaryMatrix roads =
     //     matrix_io::load_edge_list("data/roadNet-CA.txt"); // resulting matrix also too large
 
-    LoadedBinarySparseBinaryMatrix prefix_friendly = generate_prefix_friendly_matrix(1024*10, 1024*3, 0.1, 256);
+    LoadedBinarySparseBinaryMatrix a_prefix_friendly = generate_prefix_friendly_matrix(1024*4, 1024*4, 0.01, 16);
+    LoadedBinarySparseBinaryMatrix b_prefix_friendly = generate_prefix_friendly_matrix(1024*4, 1024*4, 0.01, 16);
 
-    const SparseBinaryMatrix& a_sparse = prefix_friendly.rows;
-    const SparseBinaryMatrix b_sparse_transpose = transpose(prefix_friendly).rows;
-    std::cout << "A" << " x " << "A^T" << std::endl;
+    const LoadedBinarySparseBinaryMatrix& a_sparse = a_prefix_friendly;
+    const LoadedBinarySparseBinaryMatrix b_sparse_transpose = b_prefix_friendly;//transpose(prefix_friendly).rows;
+    std::cout << "A" << " x " << "B" << std::endl;
 
     auto start_two_pointer = std::chrono::high_resolution_clock::now();
-    DenseMatrix c_dense_two_pointer = multiply_two_pointer(a_sparse, b_sparse_transpose);
+    SparseResultMatrix c_dense_two_pointer = multiply_two_pointer(a_sparse, b_sparse_transpose);
     auto stop_two_pointer = std::chrono::high_resolution_clock::now();
     std::cout << "Two pointer: " << duration_cast<std::chrono::milliseconds>(stop_two_pointer - start_two_pointer).count() << "ms" << std::endl;
 
+    auto start_two_pointer_parallel = std::chrono::high_resolution_clock::now();
+    SparseResultMatrix c_dense_two_pointer_parallel = multiply_two_pointer_parallel(a_sparse, b_sparse_transpose);
+    auto stop_two_pointer_parallel = std::chrono::high_resolution_clock::now();
+    std::cout << "Two pointer parallel: " << duration_cast<std::chrono::milliseconds>(stop_two_pointer_parallel - start_two_pointer_parallel).count() << "ms" << std::endl;
+    std::cout << "verify: " << verify(c_dense_two_pointer, c_dense_two_pointer_parallel) << std::endl;
+
     auto start_exponential = std::chrono::high_resolution_clock::now();
-    DenseMatrix c_dense_exponential = multiply_exponential(a_sparse, b_sparse_transpose);
+    SparseResultMatrix c_dense_exponential = multiply_exponential(a_sparse, b_sparse_transpose);
     auto stop_exponential = std::chrono::high_resolution_clock::now();
     std::cout << "Exponential: " << duration_cast<std::chrono::milliseconds>(stop_exponential - start_exponential).count() << "ms" << std::endl;
+    std::cout << "verify: " << verify(c_dense_two_pointer, c_dense_exponential) << std::endl;
+
+    auto start_exponential_parallel = std::chrono::high_resolution_clock::now();
+    SparseResultMatrix c_dense_exponential_parallel = multiply_exponential_parallel(a_sparse, b_sparse_transpose);
+    auto stop_exponential_parallel = std::chrono::high_resolution_clock::now();
+    std::cout << "Exponential parallel: " << duration_cast<std::chrono::milliseconds>(stop_exponential_parallel - start_exponential_parallel).count() << "ms" << std::endl;
+    std::cout << "verify: " << verify(c_dense_two_pointer, c_dense_exponential_parallel) << std::endl;
 
     // auto start_suffix_tree = std::chrono::high_resolution_clock::now();
     // DenseMatrix c_dense_suffix_tree = multiply_suffix_tree(a_sparse, b_sparse_transpose);
     // auto stop_suffix_tree = std::chrono::high_resolution_clock::now();
     // std::cout << "Suffix Tree: " << duration_cast<std::chrono::milliseconds>(stop_suffix_tree - start_suffix_tree).count() << "ms" << std::endl;
 
-    auto start_suffix_array = std::chrono::high_resolution_clock::now();
-    DenseMatrix c_dense_suffix_array = multiply_suffix_array(a_sparse, b_sparse_transpose);
-    auto stop_suffix_array = std::chrono::high_resolution_clock::now();
-    std::cout << "Suffix Array: " << duration_cast<std::chrono::milliseconds>(stop_suffix_array - start_suffix_array).count() << "ms" << std::endl;
-
-    verify(c_dense_two_pointer, {c_dense_exponential, /*c_dense_suffix_tree,*/ c_dense_suffix_array});
+    // auto start_suffix_array = std::chrono::high_resolution_clock::now();
+    // SparseResultMatrix c_dense_suffix_array = multiply_suffix_array(a_sparse, b_sparse_transpose);
+    // auto stop_suffix_array = std::chrono::high_resolution_clock::now();
+    // std::cout << "Suffix Array: " << duration_cast<std::chrono::milliseconds>(stop_suffix_array - start_suffix_array).count() << "ms" << std::endl;
+    // verify(c_dense_two_pointer, c_dense_suffix_array);
 
     return 0;
 }

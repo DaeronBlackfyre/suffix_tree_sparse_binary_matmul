@@ -12,3 +12,16 @@ struct LoadedBinarySparseBinaryMatrix {
     std::size_t column_count = 0;
     SparseBinaryMatrix rows;
 };
+
+struct SparseEntry{
+    size_t column_index;
+    int value;
+};
+
+using SparseResultRow = std::vector<SparseEntry>;
+
+struct SparseResultMatrix {
+    std::size_t row_count;
+    std::size_t column_count;
+    std::vector<SparseResultRow> rows;
+};

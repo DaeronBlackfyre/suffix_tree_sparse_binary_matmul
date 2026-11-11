@@ -1,5 +1,6 @@
 #include "matrix_util.hpp"
 #include "matrix_types.hpp"
+#include <cstddef>
 #include <iostream>
 #include <chrono>
 #include <algorithm>
@@ -73,7 +74,7 @@ int equal_dense(const DenseMatrix& A, const DenseMatrix& B) {
     return count;
 }
 
-void verify(const DenseBinaryMatrix& a_dense, const DenseBinaryMatrix& b_dense, const DenseMatrix& to_test){
+int verify(const DenseBinaryMatrix& a_dense, const DenseBinaryMatrix& b_dense, const DenseMatrix& to_test){
     DenseMatrix correct = dense_matmul(a_dense, b_dense);
     int mistake_count = equal_dense(to_test, correct);
     if (mistake_count == 0) {
@@ -84,11 +85,14 @@ void verify(const DenseBinaryMatrix& a_dense, const DenseBinaryMatrix& b_dense, 
     else {
         std::cout << "Mismatches: " << mistake_count << std::endl;
     }
+    return mistake_count;
 }
 
-void verify(const DenseMatrix correct, const std::vector<DenseMatrix>& to_test){
+int verify(const DenseMatrix correct, const std::vector<DenseMatrix>& to_test){
+    size_t count = 0;
     for (const auto& t : to_test) {
         int mistake_count = equal_dense(t, correct);
+        count += mistake_count;
         if (mistake_count == 0) {
             std::cout << "Correct result!" << std::endl;
         } else if (mistake_count == -1){
@@ -98,12 +102,40 @@ void verify(const DenseMatrix correct, const std::vector<DenseMatrix>& to_test){
             std::cout << "Mismatches: " << mistake_count << std::endl;
         }
     }
+    return count;
 }
 
-void verify(const DenseBinaryMatrix& a_dense, const DenseBinaryMatrix& b_dense, const std::vector<DenseMatrix>& to_test){
+int verify(const SparseResultMatrix& correct, const SparseResultMatrix& to_test){
+    size_t count = 0;
+    if(correct.column_count != to_test.column_count || correct.row_count != to_test.row_count){
+        std::cout << "Size missmatch!" << std::endl;
+        return -1;
+    }
+    
+    for(size_t i = 0; i < correct.row_count; ++i){
+        const std::vector<SparseEntry>& c_vec = correct.rows[i];
+        const std::vector<SparseEntry>& t_vec = correct.rows[i];
+        if (c_vec.size() != t_vec.size()) {
+            std::cout << "Size missmatch in row " << i << '!' << std::endl;
+            return -2;
+        }
+        #pragma omp parallel for schedule(static)
+        for (size_t j = 0; j < c_vec.size(); ++j) {
+            const SparseEntry& c = c_vec[j];
+            const SparseEntry& t = t_vec[j];
+            if(c.column_index != t.column_index){
+                ++count;
+            }
+        }
+    }
+
+    return count;
+}
+
+int verify(const DenseBinaryMatrix& a_dense, const DenseBinaryMatrix& b_dense, const std::vector<DenseMatrix>& to_test){
     auto start_dense = std::chrono::high_resolution_clock::now();
     const DenseMatrix correct = dense_matmul(a_dense, b_dense);
     auto stop_dense = std::chrono::high_resolution_clock::now();
     std::cout << "Dense: " << duration_cast<std::chrono::milliseconds>(stop_dense - start_dense).count() << "ms" << std::endl;
-    verify(correct, to_test);
+    return verify(correct, to_test);
 }

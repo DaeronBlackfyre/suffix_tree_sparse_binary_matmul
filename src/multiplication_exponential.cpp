@@ -2,14 +2,14 @@
 
 size_t binary_search(const SparseRow& a, size_t t, int l, int r){
     // returns the index of a with value t, if not found returns the index of the first element that is larger than t
-    size_t m = l;
+    int m = l;
     while (l <= r){
         m = l + (r-l)/2;
         if(a[m] < t){
             l = m+1;
         }
         else if (a[m] > t) {
-            r = m-1; // if m==0 r might be negative, so use signed type for r
+            r = m-1;
         }
         else {
             return m;
@@ -58,6 +58,31 @@ DenseMatrix multiply_exponential(const SparseBinaryMatrix& a, const SparseBinary
     for(size_t i = 0; i < a.size(); ++i){
         for (size_t j = 0; j < b_t.size(); ++j) {
             c[i][j] = intersection_exponential(a[i], b_t[j]);
+        }
+    }
+    return c;
+}
+
+SparseResultMatrix multiply_exponential(const LoadedBinarySparseBinaryMatrix& a, const LoadedBinarySparseBinaryMatrix& b_t){
+    SparseResultMatrix c(a.row_count, b_t.row_count, std::vector<SparseResultRow>(a.row_count));
+    for(size_t i = 0; i < a.row_count; ++i){
+        for (size_t j = 0; j < b_t.row_count; ++j) {
+            size_t r = intersection_exponential(a.rows[i], b_t.rows[j]);
+            if(r != 0)
+                c.rows[i].push_back(SparseEntry(j, r));
+        }
+    }
+    return c;
+}
+
+SparseResultMatrix multiply_exponential_parallel(const LoadedBinarySparseBinaryMatrix& a, const LoadedBinarySparseBinaryMatrix& b_t){
+    SparseResultMatrix c(a.row_count, b_t.row_count, std::vector<SparseResultRow>(a.row_count));
+    #pragma omp parallel for schedule(static) // TODO: test other scheduling
+    for(size_t i = 0; i < a.row_count; ++i){
+        for (size_t j = 0; j < b_t.row_count; ++j) {
+            size_t r = intersection_exponential(a.rows[i], b_t.rows[j]);
+            if(r != 0)
+                c.rows[i].push_back(SparseEntry(j, r));
         }
     }
     return c;
