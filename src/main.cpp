@@ -63,38 +63,38 @@ int main(/*int argc, char* argv[]*/){
     std::cout << "A" << " x " << "B" << std::endl;
 
     auto start_two_pointer = std::chrono::high_resolution_clock::now();
-    SparseResultMatrix c_dense_two_pointer = multiply_two_pointer(a_sparse, b_sparse_transpose);
+    SparseResultMatrix c_res_two_pointer = multiply_two_pointer(a_sparse, b_sparse_transpose);
     auto stop_two_pointer = std::chrono::high_resolution_clock::now();
     std::cout << "Two pointer: " << duration_cast<std::chrono::milliseconds>(stop_two_pointer - start_two_pointer).count() << "ms" << std::endl;
 
     auto start_two_pointer_parallel = std::chrono::high_resolution_clock::now();
-    SparseResultMatrix c_dense_two_pointer_parallel = multiply_two_pointer_parallel(a_sparse, b_sparse_transpose);
+    SparseResultMatrix c_res_two_pointer_parallel = multiply_two_pointer_parallel(a_sparse, b_sparse_transpose);
     auto stop_two_pointer_parallel = std::chrono::high_resolution_clock::now();
     std::cout << "Two pointer parallel: " << duration_cast<std::chrono::milliseconds>(stop_two_pointer_parallel - start_two_pointer_parallel).count() << "ms" << std::endl;
-    std::cout << "verify: " << verify(c_dense_two_pointer, c_dense_two_pointer_parallel) << std::endl;
+    std::cout << "verify: " << verify(c_res_two_pointer, c_res_two_pointer_parallel) << std::endl;
 
     auto start_exponential = std::chrono::high_resolution_clock::now();
-    SparseResultMatrix c_dense_exponential = multiply_exponential(a_sparse, b_sparse_transpose);
+    SparseResultMatrix c_res_exponential = multiply_exponential(a_sparse, b_sparse_transpose);
     auto stop_exponential = std::chrono::high_resolution_clock::now();
     std::cout << "Exponential: " << duration_cast<std::chrono::milliseconds>(stop_exponential - start_exponential).count() << "ms" << std::endl;
-    std::cout << "verify: " << verify(c_dense_two_pointer, c_dense_exponential) << std::endl;
+    std::cout << "verify: " << verify(c_res_two_pointer, c_res_exponential) << std::endl;
 
     auto start_exponential_parallel = std::chrono::high_resolution_clock::now();
-    SparseResultMatrix c_dense_exponential_parallel = multiply_exponential_parallel(a_sparse, b_sparse_transpose);
+    SparseResultMatrix c_res_exponential_parallel = multiply_exponential_parallel(a_sparse, b_sparse_transpose);
     auto stop_exponential_parallel = std::chrono::high_resolution_clock::now();
     std::cout << "Exponential parallel: " << duration_cast<std::chrono::milliseconds>(stop_exponential_parallel - start_exponential_parallel).count() << "ms" << std::endl;
-    std::cout << "verify: " << verify(c_dense_two_pointer, c_dense_exponential_parallel) << std::endl;
+    std::cout << "verify: " << verify(c_res_two_pointer, c_res_exponential_parallel) << std::endl;
 
     // auto start_suffix_tree = std::chrono::high_resolution_clock::now();
     // DenseMatrix c_dense_suffix_tree = multiply_suffix_tree(a_sparse, b_sparse_transpose);
     // auto stop_suffix_tree = std::chrono::high_resolution_clock::now();
     // std::cout << "Suffix Tree: " << duration_cast<std::chrono::milliseconds>(stop_suffix_tree - start_suffix_tree).count() << "ms" << std::endl;
 
-    // auto start_suffix_array = std::chrono::high_resolution_clock::now();
-    // SparseResultMatrix c_dense_suffix_array = multiply_suffix_array(a_sparse, b_sparse_transpose);
-    // auto stop_suffix_array = std::chrono::high_resolution_clock::now();
-    // std::cout << "Suffix Array: " << duration_cast<std::chrono::milliseconds>(stop_suffix_array - start_suffix_array).count() << "ms" << std::endl;
-    // verify(c_dense_two_pointer, c_dense_suffix_array);
+    auto start_suffix_array = std::chrono::high_resolution_clock::now();
+    SparseResultMatrix c_res_suffix_array = multiply_suffix_array(a_sparse, b_sparse_transpose);
+    auto stop_suffix_array = std::chrono::high_resolution_clock::now();
+    std::cout << "Suffix Array: " << duration_cast<std::chrono::milliseconds>(stop_suffix_array - start_suffix_array).count() << "ms" << std::endl;
+    std::cout << "verify: " << verify(c_res_two_pointer, c_res_suffix_array) << std::endl;
 
     return 0;
 }

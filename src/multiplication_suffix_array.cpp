@@ -1,4 +1,5 @@
 #include "multiplication_suffix_array.hpp"
+#include "matrix_types.hpp"
 // Kasai's algorithm
 
 struct RowInfo{
@@ -405,6 +406,45 @@ DenseMatrix multiply_suffix_array(const SparseBinaryMatrix& a, const SparseBinar
             res_row.push_back(sum);
         }
         res.push_back(res_row);
+    }
+
+    return res;
+}
+
+SparseResultMatrix multiply_suffix_array(const LoadedBinarySparseBinaryMatrix& a, const LoadedBinarySparseBinaryMatrix& b_t){
+    Index index = build_index(a.rows, b_t.rows);
+
+    SparseResultMatrix res(a.row_count, b_t.row_count, std::vector<SparseResultRow>());
+
+    for(size_t i = 0; i < a.row_count; ++i){
+        SparseResultRow res_row;
+        for(size_t j = 0; j < b_t.row_count; ++j){
+            size_t sum = 0;
+            size_t a_it = 0, b_it = 0;
+            const SparseRow& a_row = a.rows[i];
+            const SparseRow& b_col = b_t.rows[j];
+
+            while(a_it < a_row.size() && b_it < b_col.size()){
+                size_t t = query_lcp(index, i, a_it, j, b_it);
+                if(t == 0){
+                    // prefixes dont match -> advance "smaller" string
+                    if(a_row[a_it] < b_col[b_it]){
+                        ++a_it;
+                    }
+                    else {
+                        ++b_it;
+                    }
+                }
+                else {
+                    // found a prefix match, advance both by the length
+                    sum += t;
+                    a_it += t;
+                    b_it += t;
+                }
+            }
+            res_row.push_back(SparseEntry(j,sum));
+        }
+        res.rows.push_back(res_row);
     }
 
     return res;
