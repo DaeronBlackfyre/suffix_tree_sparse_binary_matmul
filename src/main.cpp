@@ -2,10 +2,12 @@
 #include "matrix_types.hpp"
 #include "matrix_loader.hpp"
 #include "matrix_util.hpp"
+#include "multiplication_suffix_array_parallel.hpp"
 #include "multiplication_two_pointer.hpp"
 #include "multiplication_exponential.hpp"
 #include "multiplication_suffix_tree.hpp"
 #include "multiplication_suffix_array.hpp"
+
 #include "omp.h"
 
 #include <chrono>
@@ -55,8 +57,8 @@ int main(/*int argc, char* argv[]*/){
     // LoadedSparseBinaryMatrix roads =
     //     matrix_io::load_edge_list("data/roadNet-CA.txt"); // resulting matrix also too large
 
-    LoadedBinarySparseBinaryMatrix a_prefix_friendly = generate_prefix_friendly_matrix(1024*4, 1024*4, 0.01, 16);
-    LoadedBinarySparseBinaryMatrix b_prefix_friendly = generate_prefix_friendly_matrix(1024*4, 1024*4, 0.01, 16);
+    LoadedBinarySparseBinaryMatrix a_prefix_friendly = generate_prefix_friendly_matrix(1024*2, 1024*4, 0.05, 16);
+    LoadedBinarySparseBinaryMatrix b_prefix_friendly = generate_prefix_friendly_matrix(1024*4, 1024*2, 0.01, 16);
 
     const LoadedBinarySparseBinaryMatrix& a_sparse = a_prefix_friendly;
     const LoadedBinarySparseBinaryMatrix b_sparse_transpose = b_prefix_friendly;//transpose(prefix_friendly).rows;
@@ -90,11 +92,17 @@ int main(/*int argc, char* argv[]*/){
     // auto stop_suffix_tree = std::chrono::high_resolution_clock::now();
     // std::cout << "Suffix Tree: " << duration_cast<std::chrono::milliseconds>(stop_suffix_tree - start_suffix_tree).count() << "ms" << std::endl;
 
-    auto start_suffix_array = std::chrono::high_resolution_clock::now();
-    SparseResultMatrix c_res_suffix_array = multiply_suffix_array(a_sparse, b_sparse_transpose);
-    auto stop_suffix_array = std::chrono::high_resolution_clock::now();
-    std::cout << "Suffix Array: " << duration_cast<std::chrono::milliseconds>(stop_suffix_array - start_suffix_array).count() << "ms" << std::endl;
-    std::cout << "verify: " << verify(c_res_two_pointer, c_res_suffix_array) << std::endl;
+    // auto start_suffix_array = std::chrono::high_resolution_clock::now();
+    // SparseResultMatrix c_res_suffix_array = multiply_suffix_array(a_sparse, b_sparse_transpose);
+    // auto stop_suffix_array = std::chrono::high_resolution_clock::now();
+    // std::cout << "Suffix Array: " << duration_cast<std::chrono::milliseconds>(stop_suffix_array - start_suffix_array).count() << "ms" << std::endl;
+    // std::cout << "verify: " << verify(c_res_two_pointer, c_res_suffix_array) << std::endl;
+
+    auto start_suffix_array_parallel = std::chrono::high_resolution_clock::now();
+    SparseResultMatrix c_res_suffix_array_parallel = multiply_suffix_array_parallel(a_sparse, b_sparse_transpose);
+    auto stop_suffix_array_parallel = std::chrono::high_resolution_clock::now();
+    std::cout << "Suffix Array parallel: " << duration_cast<std::chrono::milliseconds>(stop_suffix_array_parallel - start_suffix_array_parallel).count() << "ms" << std::endl;
+    std::cout << "verify: " << verify(c_res_two_pointer, c_res_suffix_array_parallel) << std::endl;
 
     return 0;
 }

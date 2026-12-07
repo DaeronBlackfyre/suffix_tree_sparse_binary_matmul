@@ -208,7 +208,10 @@ SuffixArrayData build_lcp(const std::vector<int>& text, const std::vector<size_t
         }
     }
 
-    return SuffixArrayData(inverse_rank, lcp);
+    return {
+        std::move(inverse_rank),
+        std::move(lcp)
+    };
 }
 
 struct RMQ{
@@ -216,7 +219,7 @@ struct RMQ{
     std::vector<size_t> floor_log;
 };
 
-RMQ build_sparse_table(const std::vector<size_t>& lcp){
+RMQ build_sparse_table(const std::vector<size_t>&& lcp){
     size_t n = lcp.size();
 
     if (n == 0){
@@ -233,7 +236,7 @@ RMQ build_sparse_table(const std::vector<size_t>& lcp){
 
     std::vector<std::vector<size_t>> table(level_count);
 
-    table[0] = lcp;
+    table[0] = std::move(lcp);
 
     for(size_t level = 1; level < level_count; ++level){
         size_t interval_length = std::size_t{1} << level; // 2 ^ level
@@ -257,9 +260,7 @@ struct Index{
     size_t text_length;
     std::vector<RowInfo> row_info_A;
     std::vector<RowInfo> row_info_B;
-    std::vector<size_t> suffix_array;
     std::vector<size_t> inverse_rank;
-    std::vector<size_t> lcp;
     RMQ rmq;
 };
 
@@ -286,27 +287,25 @@ Index build_index(const SparseBinaryMatrix& matrix_A, const SparseBinaryMatrix& 
 
     std::vector<size_t> suffix_array = build_suffix_array(text);
     SuffixArrayData suffix_array_data = build_lcp(text, suffix_array);
-    RMQ rmq = build_sparse_table(suffix_array_data.lcp);
+    RMQ rmq = build_sparse_table(std::move(suffix_array_data.lcp));
 
-    return Index(
+    return Index{
         text.size(),
-        row_info_A,
-        row_info_B,
-        suffix_array,
-        suffix_array_data.inverse_rank,
-        suffix_array_data.lcp,
-        rmq
-    );
+        std::move(row_info_A),
+        std::move(row_info_B),
+        std::move(suffix_array_data.inverse_rank),
+        std::move(rmq)
+    };
 }
 
 
 // query related functions:
 size_t range_min(const RMQ& rmq, size_t l, size_t r){
-    assert(0 <= l && l <= r && r <= rmq.table[0].size());
+    assert(l <= r && r < rmq.table[0].size());
 
     size_t interval_length = r - l + 1;
     size_t level = rmq.floor_log[interval_length];
-    size_t block_length = 1 << level;
+    size_t block_length = size_t{1} << level;
 
     size_t left_minimum = rmq.table[level][l];
 
@@ -372,52 +371,12 @@ size_t query_lcp(const Index& index, size_t row_A, size_t offset_A, size_t row_B
 
 // multiplication
 
-DenseMatrix multiply_suffix_array(const SparseBinaryMatrix& a, const SparseBinaryMatrix& b_t){
-    Index index = build_index(a, b_t);
-
-    DenseMatrix res;
-
-    for(size_t i = 0; i < a.size(); ++i){
-        std::vector<int> res_row;
-        for(size_t j = 0; j < b_t.size(); ++j){
-            size_t sum = 0;
-            size_t a_it = 0, b_it = 0;
-            const SparseRow& a_row = a[i];
-            const SparseRow& b_col = b_t[j];
-
-            while(a_it < a_row.size() && b_it < b_col.size()){
-                size_t t = query_lcp(index, i, a_it, j, b_it);
-                if(t == 0){
-                    // prefixes dont match -> advance "smaller" string
-                    if(a_row[a_it] < b_col[b_it]){
-                        ++a_it;
-                    }
-                    else {
-                        ++b_it;
-                    }
-                }
-                else {
-                    // found a prefix match, advance both by the length
-                    sum += t;
-                    a_it += t;
-                    b_it += t;
-                }
-            }
-            res_row.push_back(sum);
-        }
-        res.push_back(res_row);
-    }
-
-    return res;
-}
-
 SparseResultMatrix multiply_suffix_array(const LoadedBinarySparseBinaryMatrix& a, const LoadedBinarySparseBinaryMatrix& b_t){
     Index index = build_index(a.rows, b_t.rows);
 
-    SparseResultMatrix res(a.row_count, b_t.row_count, std::vector<SparseResultRow>());
+    SparseResultMatrix res(a.row_count, b_t.row_count, std::vector<SparseResultRow>(a.row_count));
 
     for(size_t i = 0; i < a.row_count; ++i){
-        SparseResultRow res_row;
         for(size_t j = 0; j < b_t.row_count; ++j){
             size_t sum = 0;
             size_t a_it = 0, b_it = 0;
@@ -442,9 +401,9 @@ SparseResultMatrix multiply_suffix_array(const LoadedBinarySparseBinaryMatrix& a
                     b_it += t;
                 }
             }
-            res_row.push_back(SparseEntry(j,sum));
+            if(sum != 0)
+                res.rows[i].push_back(SparseEntry(j,sum));
         }
-        res.rows.push_back(res_row);
     }
 
     return res;
