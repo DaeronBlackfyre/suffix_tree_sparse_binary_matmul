@@ -31,11 +31,23 @@ add_executable(matrix_benchmark ${SOURCES})
 target_include_directories(matrix_benchmark
     PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/src
+        $ENV{HOME}/include
+)
+
+target_link_directories(matrix_benchmark
+    PRIVATE
+        $ENV{HOME}/lib
 )
 
 find_package(OpenMP REQUIRED)
 
-target_link_libraries(matrix_benchmark PRIVATE libsais OpenMP::OpenMP_CXX)
+target_link_libraries(matrix_benchmark 
+    PRIVATE 
+        libsais 
+        OpenMP::OpenMP_CXX
+        sdsl
+        divsufsort
+        divsufsort64)
 
 # Compiler warnings.
 if(MSVC)
@@ -47,5 +59,6 @@ else()
         -Wall
         -Wextra
         -Wpedantic
+        -O3
     )
 endif()

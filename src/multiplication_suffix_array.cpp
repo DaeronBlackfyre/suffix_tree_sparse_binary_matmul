@@ -3,10 +3,10 @@
 // Kasai's algorithm
 
 struct RowInfo{
-    size_t start, length;
+    std::int32_t start, length;
 };
 
-size_t append_rows(const std::vector<std::vector<size_t>>& rows, std::vector<int>& text, std::vector<RowInfo>& row_info, size_t global_row_index){
+std::int32_t append_rows(const std::vector<std::vector<size_t>>& rows, std::vector<int>& text, std::vector<RowInfo>& row_info, std::int32_t global_row_index){
     // TODO: combine with the compression directly, no need to use signed when I know the amount of terminals
     for (const auto& row : rows) {
         RowInfo info;
@@ -25,8 +25,8 @@ size_t append_rows(const std::vector<std::vector<size_t>>& rows, std::vector<int
     return global_row_index;
 }
 
-std::vector<size_t> build_cyclic_shift_order(const std::vector<size_t>& symbols){
-    size_t n = symbols.size();
+std::vector<std::int32_t> build_cyclic_shift_order(const std::vector<std::int32_t>& symbols){
+    std::int32_t n = symbols.size();
 
     // The final symbol must be the unique smallest symbol.
     // Here that symbol is 0.
@@ -35,20 +35,20 @@ std::vector<size_t> build_cyclic_shift_order(const std::vector<size_t>& symbols)
         return {0};
     }
 
-    size_t maximum_symbol = *std::max_element(symbols.begin(), symbols.end());// TODO: store max when doing the compression and pass it instead
+    std::int32_t maximum_symbol = *std::max_element(symbols.begin(), symbols.end());// TODO: store max when doing the compression and pass it instead
 
-    std::vector<size_t> count(maximum_symbol + 1, 0);
+    std::vector<std::int32_t> count(maximum_symbol + 1, 0);
 
     for(const auto& symbol : symbols){
         count[symbol] = count[symbol] + 1;
     }
 
     // accumulate counts
-    for(size_t symbol = 1; symbol <= maximum_symbol; ++symbol){ //since symbols is compressed, this should iterate over all possible symbols
+    for(std::int32_t symbol = 1; symbol <= maximum_symbol; ++symbol){ //since symbols is compressed, this should iterate over all possible symbols
         count[symbol] = count[symbol] + count[symbol - 1];
     }
 
-    std::vector<size_t> order(n); // text positions, sorted by the symbol at each position.
+    std::vector<std::int32_t> order(n); // text positions, sorted by the symbol at each position.
 
     for (int i = n-1; i >= 0; --i) {
         int symbol = symbols[i];
@@ -57,14 +57,14 @@ std::vector<size_t> build_cyclic_shift_order(const std::vector<size_t>& symbols)
     }
 
     // Assign the initial equivalence classes.
-    std::vector<size_t> classes(n);
-    size_t class_count = 0;
+    std::vector<std::int32_t> classes(n);
+    std::int32_t class_count = 0;
 
     classes[order[0]] = class_count; // order[0] should be n-1
 
-    for(size_t i = 1; i < n; ++i){
-        size_t current_pos = order[i];
-        size_t prev_pos = order[i-1];
+    for(std::int32_t i = 1; i < n; ++i){
+        std::int32_t current_pos = order[i];
+        std::int32_t prev_pos = order[i-1];
 
         if(symbols[current_pos] != symbols[prev_pos]){
             ++class_count;
@@ -75,12 +75,12 @@ std::vector<size_t> build_cyclic_shift_order(const std::vector<size_t>& symbols)
 
     ++class_count;
 
-    size_t length = 1;
+    std::int32_t length = 1;
 
     while (length < n && class_count < n){
-        std::vector<size_t> shifted_order(n);
+        std::vector<std::int32_t> shifted_order(n);
 
-        for(size_t i = 0; i < n; ++i){
+        for(std::int32_t i = 0; i < n; ++i){
             if (order[i] >= length){
                 shifted_order[i] = order[i] - length;
             }
@@ -90,19 +90,19 @@ std::vector<size_t> build_cyclic_shift_order(const std::vector<size_t>& symbols)
         }
 
         // Stable counting sort by the first class of each shifted cyclic block.
-        std::vector<size_t> count(class_count, 0);
+        std::vector<std::int32_t> count(class_count, 0);
 
         for (const auto& position : shifted_order){
             count[classes[position]] = count[classes[position]] + 1;
         }
 
-        for (size_t class_id = 1; class_id < class_count; ++class_id){
+        for (std::int32_t class_id = 1; class_id < class_count; ++class_id){
             count[class_id] = count[class_id] + count[class_id - 1];
         }
 
         for (int i = n - 1; i >= 0; --i){
-            size_t position = shifted_order[i];
-            size_t class_id = classes[position];
+            std::int32_t position = shifted_order[i];
+            std::int32_t class_id = classes[position];
 
             count[class_id] = count[class_id] - 1;
             order[count[class_id]] = position;
@@ -110,14 +110,14 @@ std::vector<size_t> build_cyclic_shift_order(const std::vector<size_t>& symbols)
 
         // Reassign classes using pairs of classes:
         // (first half, second half).
-        std::vector<size_t> new_classes(n);
-        size_t new_class_count = 1;
+        std::vector<std::int32_t> new_classes(n);
+        std::int32_t new_class_count = 1;
 
         new_classes[order[0]] = 0;
 
-        for (size_t i = 1; i < n; ++i){
-            size_t current_pos = order[i];
-            size_t prev_pos = order[i - 1];
+        for (std::int32_t i = 1; i < n; ++i){
+            std::int32_t current_pos = order[i];
+            std::int32_t prev_pos = order[i - 1];
 
             if (classes[current_pos] != classes[prev_pos] || classes[(current_pos + length) % n] != classes[(prev_pos + length) % n]){
                 ++new_class_count;
@@ -134,21 +134,21 @@ std::vector<size_t> build_cyclic_shift_order(const std::vector<size_t>& symbols)
     return order;
 }
 
-std::vector<size_t> build_suffix_array(const std::vector<int>& text){
-    size_t n = text.size();
+std::vector<std::int32_t> build_suffix_array(const std::vector<int>& text){
+    std::int32_t n = text.size();
 
     if(n == 0){
-        return std::vector<size_t>();
+        return std::vector<std::int32_t>();
     }
 
     std::vector<int> sorted_symbols = text;// = SORTED UNIQUE COPY of text
     std::sort(sorted_symbols.begin(), sorted_symbols.end());
     sorted_symbols.erase( unique( sorted_symbols.begin(), sorted_symbols.end() ), sorted_symbols.end() );
 
-    std::vector<size_t> encoded_text; // TODO: reserve space here
+    std::vector<std::int32_t> encoded_text; // TODO: reserve space here
 
     for(const auto& t : text){
-        size_t compressed_value = std::distance(sorted_symbols.begin(), std::lower_bound(sorted_symbols.begin(), sorted_symbols.end(), t));
+        std::int32_t compressed_value = std::distance(sorted_symbols.begin(), std::lower_bound(sorted_symbols.begin(), sorted_symbols.end(), t));
         encoded_text.push_back(compressed_value+1);
     }
     encoded_text.push_back(0);
@@ -156,9 +156,9 @@ std::vector<size_t> build_suffix_array(const std::vector<int>& text){
     // The added 0 is a unique global sentinel:
     // it is smaller than every encoded text symbol.
 
-    std::vector<size_t> extended_suffix_array = build_cyclic_shift_order(encoded_text);
+    std::vector<std::int32_t> extended_suffix_array = build_cyclic_shift_order(encoded_text);
 
-    std::vector<size_t> suffix_array;
+    std::vector<std::int32_t> suffix_array;
 
     for(const auto& pos : extended_suffix_array){
         if(pos != n){
@@ -170,32 +170,32 @@ std::vector<size_t> build_suffix_array(const std::vector<int>& text){
 }
 
 struct SuffixArrayData{
-    std::vector<size_t> inverse_rank;
-    std::vector<size_t> lcp;
+    std::vector<std::int32_t> inverse_rank;
+    std::vector<std::int32_t> lcp;
 };
 
-SuffixArrayData build_lcp(const std::vector<int>& text, const std::vector<size_t>& suffix_array){
-    size_t n = text.size();
+SuffixArrayData build_lcp(const std::vector<int>& text, const std::vector<std::int32_t>& suffix_array){
+    std::int32_t n = text.size();
 
-    std::vector<size_t> inverse_rank(n);
-    std::vector<size_t> lcp(n);
+    std::vector<std::int32_t> inverse_rank(n);
+    std::vector<std::int32_t> lcp(n);
 
-    for (size_t rank = 0; rank < n; ++rank){
-        size_t pos = suffix_array[rank];
+    for (std::int32_t rank = 0; rank < n; ++rank){
+        std::int32_t pos = suffix_array[rank];
         inverse_rank[pos] = rank;
     }
 
-    size_t matched_length = 0;
+    std::int32_t matched_length = 0;
 
-    for (size_t pos = 0; pos < n; ++pos){
-        size_t rank = inverse_rank[pos];
+    for (std::int32_t pos = 0; pos < n; ++pos){
+        std::int32_t rank = inverse_rank[pos];
 
         if (rank == 0){
             matched_length = 0;
             continue;
         }
 
-        size_t prev_pos = suffix_array[rank - 1];
+        std::int32_t prev_pos = suffix_array[rank - 1];
 
         while (pos + matched_length < n && prev_pos + matched_length < n && text[pos + matched_length] == text[prev_pos + matched_length]){
             ++matched_length;
@@ -215,39 +215,39 @@ SuffixArrayData build_lcp(const std::vector<int>& text, const std::vector<size_t
 }
 
 struct RMQ{
-    std::vector<std::vector<size_t>> table;
-    std::vector<size_t> floor_log;
+    std::vector<std::vector<std::int32_t>> table;
+    std::vector<std::int32_t> floor_log;
 };
 
-RMQ build_sparse_table(const std::vector<size_t>&& lcp){
-    size_t n = lcp.size();
+RMQ build_sparse_table(const std::vector<std::int32_t>&& lcp){
+    std::int32_t n = lcp.size();
 
     if (n == 0){
         return {};
     }
 
-    std::vector<size_t> floor_log(n+1, 0);
+    std::vector<std::int32_t> floor_log(n+1, 0);
 
-    for (size_t i = 2; i < n+1; ++i){
+    for (std::int32_t i = 2; i < n+1; ++i){
         floor_log[i] = floor_log[i / 2] + 1;
     }
 
-    const size_t level_count = floor_log[n] + 1;
+    const std::int32_t level_count = floor_log[n] + 1;
 
-    std::vector<std::vector<size_t>> table(level_count);
+    std::vector<std::vector<std::int32_t>> table(level_count);
 
     table[0] = std::move(lcp);
 
-    for(size_t level = 1; level < level_count; ++level){
-        size_t interval_length = std::size_t{1} << level; // 2 ^ level
-        size_t half_length = interval_length / 2;
+    for(std::int32_t level = 1; level < level_count; ++level){
+        std::int32_t interval_length = std::int32_t{1} << level; // 2 ^ level
+        std::int32_t half_length = interval_length / 2;
 
-        size_t valid_starts = n - interval_length + 1;
+        std::int32_t valid_starts = n - interval_length + 1;
         table[level].resize(valid_starts);
 
-        for(size_t i = 0; i < valid_starts; ++i){
-            size_t left_minimum = table[level - 1][i];
-            size_t right_minimum = table[level - 1][i + half_length];
+        for(std::int32_t i = 0; i < valid_starts; ++i){
+            std::int32_t left_minimum = table[level - 1][i];
+            std::int32_t right_minimum = table[level - 1][i + half_length];
 
             table[level][i] = std::min(left_minimum, right_minimum);
         }
@@ -260,7 +260,7 @@ struct Index{
     size_t text_length;
     std::vector<RowInfo> row_info_A;
     std::vector<RowInfo> row_info_B;
-    std::vector<size_t> inverse_rank;
+    std::vector<std::int32_t> inverse_rank;
     RMQ rmq;
 };
 
@@ -269,7 +269,7 @@ Index build_index(const SparseBinaryMatrix& matrix_A, const SparseBinaryMatrix& 
     std::vector<RowInfo> row_info_A;
     std::vector<RowInfo> row_info_B;
 
-    size_t global_row_index = 0;
+    std::int32_t global_row_index = 0;
 
     global_row_index = append_rows(
         matrix_A,
@@ -285,7 +285,7 @@ Index build_index(const SparseBinaryMatrix& matrix_A, const SparseBinaryMatrix& 
         global_row_index
     );
 
-    std::vector<size_t> suffix_array = build_suffix_array(text);
+    std::vector<std::int32_t> suffix_array = build_suffix_array(text);
     SuffixArrayData suffix_array_data = build_lcp(text, suffix_array);
     RMQ rmq = build_sparse_table(std::move(suffix_array_data.lcp));
 
@@ -300,23 +300,21 @@ Index build_index(const SparseBinaryMatrix& matrix_A, const SparseBinaryMatrix& 
 
 
 // query related functions:
-size_t range_min(const RMQ& rmq, size_t l, size_t r){
-    assert(l <= r && r < rmq.table[0].size());
+std::int32_t range_min(const RMQ& rmq, std::int32_t l, std::int32_t r){
+    std::int32_t interval_length = r - l + 1;
+    std::int32_t level = rmq.floor_log[interval_length];
+    std::int32_t block_length = std::int32_t{1} << level;
 
-    size_t interval_length = r - l + 1;
-    size_t level = rmq.floor_log[interval_length];
-    size_t block_length = size_t{1} << level;
+    std::int32_t left_minimum = rmq.table[level][l];
 
-    size_t left_minimum = rmq.table[level][l];
-
-    size_t right_start = r - block_length + 1;
-    size_t right_minimum = rmq.table[level][right_start];
+    std::int32_t right_start = r - block_length + 1;
+    std::int32_t right_minimum = rmq.table[level][right_start];
 
     return std::min(left_minimum, right_minimum);
 }
 
-size_t lcp_between_pos(const Index& index, size_t position_A, size_t position_B){
-    size_t n = index.text_length;
+std::int32_t lcp_between_pos(const Index& index, std::int32_t position_A, std::int32_t position_B){
+    std::int32_t n = index.text_length;
 
     assert(position_A < n);
     assert(position_B < n);
@@ -325,8 +323,8 @@ size_t lcp_between_pos(const Index& index, size_t position_A, size_t position_B)
         return n - position_A;
     }
 
-    size_t rank_A = index.inverse_rank[position_A];
-    size_t rank_B = index.inverse_rank[position_B];
+    std::int32_t rank_A = index.inverse_rank[position_A];
+    std::int32_t rank_B = index.inverse_rank[position_B];
 
     if(rank_A > rank_B){
         std::swap(rank_A, rank_B);
@@ -339,9 +337,7 @@ size_t lcp_between_pos(const Index& index, size_t position_A, size_t position_B)
     );
 }
 
-size_t query_lcp(const Index& index, size_t row_A, size_t offset_A, size_t row_B, size_t offset_B){
-    assert(0 <= row_A && row_A < index.row_info_A.size());
-    assert(0 <= row_B && row_B < index.row_info_B.size());
+std::int32_t query_lcp(const Index& index, std::int32_t row_A, std::int32_t offset_A, std::int32_t row_B, std::int32_t offset_B){
 
     RowInfo info_A = index.row_info_A[row_A];
     RowInfo info_B = index.row_info_B[row_B];
@@ -349,17 +345,17 @@ size_t query_lcp(const Index& index, size_t row_A, size_t offset_A, size_t row_B
     assert(0 <= offset_A && offset_A <= info_A.length);
     assert(0 <= offset_B && offset_B <= info_B.length);
 
-    size_t remaining_A = info_A.length - offset_A;
-    size_t remaining_B = info_B.length - offset_B;
+    std::int32_t remaining_A = info_A.length - offset_A;
+    std::int32_t remaining_B = info_B.length - offset_B;
 
     if(remaining_A == 0 || remaining_B == 0){
         return 0;
     }
 
-    size_t position_A = info_A.start + offset_A;
-    size_t position_B = info_B.start + offset_B;
+    std::int32_t position_A = info_A.start + offset_A;
+    std::int32_t position_B = info_B.start + offset_B;
 
-    size_t raw_lcp = lcp_between_pos(
+    std::int32_t raw_lcp = lcp_between_pos(
         index,
         position_A,
         position_B
@@ -378,13 +374,13 @@ SparseResultMatrix multiply_suffix_array(const LoadedBinarySparseBinaryMatrix& a
 
     for(size_t i = 0; i < a.row_count; ++i){
         for(size_t j = 0; j < b_t.row_count; ++j){
-            size_t sum = 0;
+            std::int32_t sum = 0;
             size_t a_it = 0, b_it = 0;
             const SparseRow& a_row = a.rows[i];
             const SparseRow& b_col = b_t.rows[j];
 
             while(a_it < a_row.size() && b_it < b_col.size()){
-                size_t t = query_lcp(index, i, a_it, j, b_it);
+                std::int32_t t = query_lcp(index, i, a_it, j, b_it);
                 if(t == 0){
                     // prefixes dont match -> advance "smaller" string
                     if(a_row[a_it] < b_col[b_it]){

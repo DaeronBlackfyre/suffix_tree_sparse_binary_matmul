@@ -2,13 +2,13 @@
 #include "multiplication_two_pointer.hpp"
 #include "matrix_types.hpp"
 
-size_t intersection_two_pointer(const SparseRow& a, const SparseRow& b){
+std::int32_t intersection_two_pointer(const SparseRow& a, const SparseRow& b){
     SparseRow::const_iterator it_a = a.begin();
     SparseRow::const_iterator it_a_end = a.end();
     SparseRow::const_iterator it_b = b.begin();
     SparseRow::const_iterator it_b_end = b.end();
 
-    size_t intersection_count = 0;
+    std::int32_t intersection_count = 0;
 
     while(it_a != it_a_end && it_b != it_b_end){
         if(*it_a < *it_b){
@@ -41,7 +41,7 @@ SparseResultMatrix multiply_two_pointer(const LoadedBinarySparseBinaryMatrix& a,
     SparseResultMatrix c(a.row_count, b_t.row_count, std::vector<SparseResultRow>(a.row_count));
     for(size_t i = 0; i < a.row_count; ++i){
         for (size_t j = 0; j < b_t.row_count; ++j) {
-            size_t r = intersection_two_pointer(a.rows[i], b_t.rows[j]);
+            std::int32_t r = intersection_two_pointer(a.rows[i], b_t.rows[j]);
             if(r != 0)
                 c.rows[i].push_back(SparseEntry(j, r));
         }
@@ -54,7 +54,7 @@ SparseResultMatrix multiply_two_pointer_parallel(const LoadedBinarySparseBinaryM
     #pragma omp parallel for schedule(static) // TODO: test other scheduling
     for(size_t i = 0; i < a.row_count; ++i){
         for (size_t j = 0; j < b_t.row_count; ++j) {
-            size_t r = intersection_two_pointer(a.rows[i], b_t.rows[j]);
+            std::int32_t r = intersection_two_pointer(a.rows[i], b_t.rows[j]);
             if(r != 0)
                 c.rows[i].push_back(SparseEntry(j, r));
         }

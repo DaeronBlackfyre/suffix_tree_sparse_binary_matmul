@@ -11,8 +11,10 @@
 #include "omp.h"
 
 #include <chrono>
-#include <cstddef>
 #include <iostream>
+#include <libsais.h>
+
+#include "libsais.hpp"
 
 int main(/*int argc, char* argv[]*/){
     std::cout << "Start" << std::endl;
@@ -103,6 +105,12 @@ int main(/*int argc, char* argv[]*/){
     auto stop_suffix_array_parallel = std::chrono::high_resolution_clock::now();
     std::cout << "Suffix Array parallel: " << duration_cast<std::chrono::milliseconds>(stop_suffix_array_parallel - start_suffix_array_parallel).count() << "ms" << std::endl;
     std::cout << "verify: " << verify(c_res_two_pointer, c_res_suffix_array_parallel) << std::endl;
+
+    auto start_libsais = std::chrono::high_resolution_clock::now();
+    SparseResultMatrix c_res_libsais = multiply_libsais(a_sparse, b_sparse_transpose, omp_get_num_threads());
+    auto stop_libsais = std::chrono::high_resolution_clock::now();
+    std::cout << "Libsais: " << duration_cast<std::chrono::milliseconds>(stop_libsais - start_libsais).count() << "ms" << std::endl;
+    std::cout << "verify: " << verify(c_res_two_pointer, c_res_libsais) << std::endl;
 
     return 0;
 }

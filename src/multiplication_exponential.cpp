@@ -31,7 +31,7 @@ size_t exponential_search(const SparseRow& a, size_t t, size_t l){
 }
 
 size_t intersection_exponential(const SparseRow& a, const SparseRow& b){
-    size_t intersection_count = 0;
+    std::int32_t intersection_count = 0;
 
     size_t idx_a = 0;
     size_t idx_b = 0;
@@ -67,7 +67,7 @@ SparseResultMatrix multiply_exponential(const LoadedBinarySparseBinaryMatrix& a,
     SparseResultMatrix c(a.row_count, b_t.row_count, std::vector<SparseResultRow>(a.row_count));
     for(size_t i = 0; i < a.row_count; ++i){
         for (size_t j = 0; j < b_t.row_count; ++j) {
-            size_t r = intersection_exponential(a.rows[i], b_t.rows[j]);
+            std::int32_t r = intersection_exponential(a.rows[i], b_t.rows[j]);
             if(r != 0)
                 c.rows[i].push_back(SparseEntry(j, r));
         }
@@ -80,7 +80,7 @@ SparseResultMatrix multiply_exponential_parallel(const LoadedBinarySparseBinaryM
     #pragma omp parallel for schedule(static) // TODO: test other scheduling
     for(size_t i = 0; i < a.row_count; ++i){
         for (size_t j = 0; j < b_t.row_count; ++j) {
-            size_t r = intersection_exponential(a.rows[i], b_t.rows[j]);
+            std::int32_t r = intersection_exponential(a.rows[i], b_t.rows[j]);
             if(r != 0)
                 c.rows[i].push_back(SparseEntry(j, r));
         }
