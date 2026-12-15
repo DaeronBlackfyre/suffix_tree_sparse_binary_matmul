@@ -219,7 +219,7 @@ struct RMQ{
     std::vector<std::int32_t> floor_log;
 };
 
-RMQ build_sparse_table(const std::vector<std::int32_t>&& lcp){
+RMQ build_sparse_table(std::vector<std::int32_t>&& lcp){
     std::int32_t n = lcp.size();
 
     if (n == 0){
@@ -339,8 +339,8 @@ std::int32_t lcp_between_pos(const Index& index, std::int32_t position_A, std::i
 
 std::int32_t query_lcp(const Index& index, std::int32_t row_A, std::int32_t offset_A, std::int32_t row_B, std::int32_t offset_B){
 
-    RowInfo info_A = index.row_info_A[row_A];
-    RowInfo info_B = index.row_info_B[row_B];
+    const RowInfo& info_A = index.row_info_A[row_A];
+    const RowInfo& info_B = index.row_info_B[row_B];
 
     assert(0 <= offset_A && offset_A <= info_A.length);
     assert(0 <= offset_B && offset_B <= info_B.length);

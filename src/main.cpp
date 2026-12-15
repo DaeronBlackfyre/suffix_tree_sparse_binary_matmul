@@ -16,9 +16,141 @@
 
 #include "libsais.hpp"
 
-int main(/*int argc, char* argv[]*/){
+
+
+struct CmdArgsOptions {
+    bool help = false;
+    int m = 0;
+    int n = 0;
+    int p = 0;
+    double density = 0;
+    int shared_prefix_length = 1;
+};
+
+void printHelp(const char* programName) {
+    std::cout
+        << "Usage: " << programName << " <m> <n> <p> <density> [options]\n\n"
+        << "Arguments:\n"
+        << "  m                       M dimension (>0)\n"
+        << "  n                       N dimension (>0)\n"
+        << "  p                       P dimension (>0)\n"
+        << "  density                 Density of 1s in the matrices (0 < density < 1)\n\n"
+        << "Options:\n"
+        << "  -h, --help              Display this help message\n"
+        << "  --prefix_length <number> Specify the number of consecutive 1s (>=1)\n";
+}
+
+int parseInteger(const std::string& value, const std::string& name) {
+    std::size_t parsedCharacters = 0;
+    int result;
+
+    try {
+        result = std::stoi(value, &parsedCharacters);
+    }
+    catch (...) {
+        throw std::runtime_error("Invalid integer for " + name + ": " + value);
+    }
+
+    if (parsedCharacters != value.size()) {
+        throw std::runtime_error("Invalid integer for " + name + ": " + value);
+    }
+
+    return result;
+}
+
+double parseDouble(const std::string& value, const std::string& name) {
+    std::size_t parsedCharacters = 0;
+    double result;
+
+    try {
+        result = std::stod(value, &parsedCharacters);
+    }
+    catch (...) {
+        throw std::runtime_error("Invalid number for " + name + ": " + value);
+    }
+
+    if (parsedCharacters != value.size()) {
+        throw std::runtime_error("Invalid number for " + name + ": " + value);
+    }
+
+    return result;
+}
+
+CmdArgsOptions parseArguments(int argc, char* argv[]) {
+    CmdArgsOptions options;
+
+    int positionalIndex = 0;
+
+    for (int index = 1; index < argc; ++index) {
+        std::string argument = argv[index];
+
+        if (argument == "--help" || argument == "-h") {
+            options.help = true;
+        }
+        else if (argument == "--prefix_length") {
+            if (index + 1 >= argc) {
+                throw std::runtime_error("Missing value for --prefix_length");
+            }
+
+            options.shared_prefix_length = parseInteger(argv[++index], "--prefix_length");
+        }
+        else if (!argument.empty() && argument[0] == '-') {
+            throw std::runtime_error("Unknown option: " + argument);
+        }
+        else {
+            switch (positionalIndex) {
+                case 0:
+                    options.m = parseInteger(argument, "m");
+                    break;
+                case 1:
+                    options.n = parseInteger(argument, "n");
+                    break;
+                case 2:
+                    options.p = parseInteger(argument, "p");
+                    break;
+                case 3:
+                    options.density = parseDouble(argument, "density");
+                    break;
+                default:
+                    throw std::runtime_error("Too many positional arguments");
+            }
+
+            ++positionalIndex;
+        }
+    }
+
+    if (options.help) {
+        return options;
+    }
+
+    if (positionalIndex != 4) {
+        throw std::runtime_error(
+            "Expected 4 positional arguments: <m> <n> <p> <density>"
+        );
+    }
+
+    if (options.m <= 0 || options.n <= 0 || options.p <= 0) {
+        throw std::runtime_error("m, n and p must be greater than 0");
+    }
+
+    if (options.density <= 0.0 || options.density >= 1.0) {
+        throw std::runtime_error("Density must be between 0 and 1 (exclusive)");
+    }
+
+    if (options.shared_prefix_length < 1) {
+        throw std::runtime_error("prefix_length must be >= 1");
+    }
+
+    return options;
+}
+
+int main(int argc, char* argv[]){
     std::cout << "Start" << std::endl;
-    // TODO: parse arguments
+    CmdArgsOptions args = parseArguments(argc, argv);
+    if(args.help){
+        printHelp(argv[0]);
+        return 0;
+    }
     
     #pragma omp parallel
     {
@@ -59,35 +191,35 @@ int main(/*int argc, char* argv[]*/){
     // LoadedSparseBinaryMatrix roads =
     //     matrix_io::load_edge_list("data/roadNet-CA.txt"); // resulting matrix also too large
 
-    LoadedBinarySparseBinaryMatrix a_prefix_friendly = generate_prefix_friendly_matrix(1024*2, 1024*4, 0.05, 16);
-    LoadedBinarySparseBinaryMatrix b_prefix_friendly = generate_prefix_friendly_matrix(1024*4, 1024*2, 0.01, 16);
+    LoadedBinarySparseBinaryMatrix a_prefix_friendly = generate_prefix_friendly_matrix(args.m, args.n, args.density, args.shared_prefix_length);
+    LoadedBinarySparseBinaryMatrix b_prefix_friendly_transpose = generate_prefix_friendly_matrix(args.p, args.n, args.density, args.shared_prefix_length);
 
     const LoadedBinarySparseBinaryMatrix& a_sparse = a_prefix_friendly;
-    const LoadedBinarySparseBinaryMatrix b_sparse_transpose = b_prefix_friendly;//transpose(prefix_friendly).rows;
+    const LoadedBinarySparseBinaryMatrix b_sparse_transpose = b_prefix_friendly_transpose;//transpose(prefix_friendly).rows;
     std::cout << "A" << " x " << "B" << std::endl;
 
-    auto start_two_pointer = std::chrono::high_resolution_clock::now();
-    SparseResultMatrix c_res_two_pointer = multiply_two_pointer(a_sparse, b_sparse_transpose);
-    auto stop_two_pointer = std::chrono::high_resolution_clock::now();
-    std::cout << "Two pointer: " << duration_cast<std::chrono::milliseconds>(stop_two_pointer - start_two_pointer).count() << "ms" << std::endl;
+    // auto start_two_pointer = std::chrono::high_resolution_clock::now();
+    // SparseResultMatrix c_res_two_pointer = multiply_two_pointer(a_sparse, b_sparse_transpose);
+    // auto stop_two_pointer = std::chrono::high_resolution_clock::now();
+    // std::cout << "Two pointer: " << duration_cast<std::chrono::milliseconds>(stop_two_pointer - start_two_pointer).count() << "ms" << std::endl;
 
     auto start_two_pointer_parallel = std::chrono::high_resolution_clock::now();
     SparseResultMatrix c_res_two_pointer_parallel = multiply_two_pointer_parallel(a_sparse, b_sparse_transpose);
     auto stop_two_pointer_parallel = std::chrono::high_resolution_clock::now();
     std::cout << "Two pointer parallel: " << duration_cast<std::chrono::milliseconds>(stop_two_pointer_parallel - start_two_pointer_parallel).count() << "ms" << std::endl;
-    std::cout << "verify: " << verify(c_res_two_pointer, c_res_two_pointer_parallel) << std::endl;
+    // std::cout << "verify: " << verify(c_res_two_pointer, c_res_two_pointer_parallel) << std::endl;
 
-    auto start_exponential = std::chrono::high_resolution_clock::now();
-    SparseResultMatrix c_res_exponential = multiply_exponential(a_sparse, b_sparse_transpose);
-    auto stop_exponential = std::chrono::high_resolution_clock::now();
-    std::cout << "Exponential: " << duration_cast<std::chrono::milliseconds>(stop_exponential - start_exponential).count() << "ms" << std::endl;
-    std::cout << "verify: " << verify(c_res_two_pointer, c_res_exponential) << std::endl;
+    // auto start_exponential = std::chrono::high_resolution_clock::now();
+    // SparseResultMatrix c_res_exponential = multiply_exponential(a_sparse, b_sparse_transpose);
+    // auto stop_exponential = std::chrono::high_resolution_clock::now();
+    // std::cout << "Exponential: " << duration_cast<std::chrono::milliseconds>(stop_exponential - start_exponential).count() << "ms" << std::endl;
+    // std::cout << "verify: " << verify(c_res_two_pointer, c_res_exponential) << std::endl;
 
     auto start_exponential_parallel = std::chrono::high_resolution_clock::now();
     SparseResultMatrix c_res_exponential_parallel = multiply_exponential_parallel(a_sparse, b_sparse_transpose);
     auto stop_exponential_parallel = std::chrono::high_resolution_clock::now();
     std::cout << "Exponential parallel: " << duration_cast<std::chrono::milliseconds>(stop_exponential_parallel - start_exponential_parallel).count() << "ms" << std::endl;
-    std::cout << "verify: " << verify(c_res_two_pointer, c_res_exponential_parallel) << std::endl;
+    // std::cout << "verify: " << verify(c_res_two_pointer, c_res_exponential_parallel) << std::endl;
 
     // auto start_suffix_tree = std::chrono::high_resolution_clock::now();
     // DenseMatrix c_dense_suffix_tree = multiply_suffix_tree(a_sparse, b_sparse_transpose);
@@ -104,13 +236,13 @@ int main(/*int argc, char* argv[]*/){
     SparseResultMatrix c_res_suffix_array_parallel = multiply_suffix_array_parallel(a_sparse, b_sparse_transpose);
     auto stop_suffix_array_parallel = std::chrono::high_resolution_clock::now();
     std::cout << "Suffix Array parallel: " << duration_cast<std::chrono::milliseconds>(stop_suffix_array_parallel - start_suffix_array_parallel).count() << "ms" << std::endl;
-    std::cout << "verify: " << verify(c_res_two_pointer, c_res_suffix_array_parallel) << std::endl;
+    // std::cout << "verify: " << verify(c_res_two_pointer, c_res_suffix_array_parallel) << std::endl;
 
     auto start_libsais = std::chrono::high_resolution_clock::now();
     SparseResultMatrix c_res_libsais = multiply_libsais(a_sparse, b_sparse_transpose, omp_get_num_threads());
     auto stop_libsais = std::chrono::high_resolution_clock::now();
     std::cout << "Libsais: " << duration_cast<std::chrono::milliseconds>(stop_libsais - start_libsais).count() << "ms" << std::endl;
-    std::cout << "verify: " << verify(c_res_two_pointer, c_res_libsais) << std::endl;
+    // std::cout << "verify: " << verify(c_res_two_pointer, c_res_libsais) << std::endl;
 
     return 0;
 }

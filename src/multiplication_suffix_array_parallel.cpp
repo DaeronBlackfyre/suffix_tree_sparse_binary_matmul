@@ -1,6 +1,5 @@
 #include "multiplication_suffix_array_parallel.hpp"
 #include "matrix_types.hpp"
-#include "omp.h"
 #include <atomic>
 #include <cstddef>
 #include <vector>
@@ -276,23 +275,16 @@ SuffixArrayData build_lcp(const std::vector<int>& text, const std::vector<std::i
 
 struct RMQ{
     std::vector<std::vector<std::int32_t>> table;
-    std::vector<std::int32_t> floor_log;
 };
 
-RMQ build_sparse_table(const std::vector<std::int32_t>&& lcp){
-    std::int32_t n = lcp.size();
+RMQ build_sparse_table(std::vector<std::int32_t>&& lcp){
+    size_t n = lcp.size();
 
     if (n == 0){
         return {};
     }
 
-    std::vector<std::int32_t> floor_log(n+1, 0);
-
-    for (std::int32_t i = 2; i < n+1; ++i){
-        floor_log[i] = floor_log[i / 2] + 1;
-    }
-
-    const std::int32_t level_count = floor_log[n] + 1;
+    const std::int32_t level_count = std::bit_width(n);
 
     std::vector<std::vector<std::int32_t>> table(level_count);
 
@@ -314,7 +306,7 @@ RMQ build_sparse_table(const std::vector<std::int32_t>&& lcp){
         }
     }
 
-    return {std::move(table), std::move(floor_log)};
+    return {std::move(table)};
 }
 
 struct Index{
@@ -362,8 +354,8 @@ Index build_index(const SparseBinaryMatrix& matrix_A, const SparseBinaryMatrix& 
 
 // query related functions:
 std::int32_t range_min(const RMQ& rmq, std::int32_t l, std::int32_t r){
-    std::int32_t interval_length = r - l + 1;
-    std::int32_t level = rmq.floor_log[interval_length];
+    size_t interval_length = r - l + 1;
+    std::int32_t level = static_cast<std::int32_t>(std::bit_width(interval_length) - 1);
     std::int32_t block_length = std::int32_t{1} << level;
 
     std::int32_t left_minimum = rmq.table[level][l];
@@ -387,24 +379,19 @@ std::int32_t lcp_between_pos(const Index& index, std::int32_t position_A, std::i
     std::int32_t rank_A = index.inverse_rank[position_A];
     std::int32_t rank_B = index.inverse_rank[position_B];
 
-    if(rank_A > rank_B){
-        std::swap(rank_A, rank_B);
-    }
+    const std::int32_t lower_rank = std::min(rank_A, rank_B);
+    const std::int32_t upper_rank = std::max(rank_A, rank_B);
 
     return range_min(
         index.rmq,
-        rank_A + 1,
-        rank_B
+        lower_rank + 1,
+        upper_rank
     );
 }
 
 std::int32_t query_lcp(const Index& index, std::int32_t row_A, std::int32_t offset_A, std::int32_t row_B, std::int32_t offset_B){
-
-    RowInfo info_A = index.row_info_A[row_A];
-    RowInfo info_B = index.row_info_B[row_B];
-
-    assert(0 <= offset_A && offset_A <= info_A.length);
-    assert(0 <= offset_B && offset_B <= info_B.length);
+    const RowInfo& info_A = index.row_info_A[row_A];
+    const RowInfo& info_B = index.row_info_B[row_B];
 
     std::int32_t remaining_A = info_A.length - offset_A;
     std::int32_t remaining_B = info_B.length - offset_B;
@@ -432,7 +419,9 @@ using namespace suffix_array_parallel;
 // multiplication
 
 SparseResultMatrix multiply_suffix_array_parallel(const LoadedBinarySparseBinaryMatrix& a, const LoadedBinarySparseBinaryMatrix& b_t){
+    // auto start = std::chrono::high_resolution_clock::now();
     Index index = build_index(a.rows, b_t.rows);
+    // auto middle = std::chrono::high_resolution_clock::now();
 
     SparseResultMatrix res(a.row_count, b_t.row_count, std::vector<SparseResultRow>(a.row_count));
 
@@ -444,29 +433,42 @@ SparseResultMatrix multiply_suffix_array_parallel(const LoadedBinarySparseBinary
             const SparseRow& a_row = a.rows[i];
             const SparseRow& b_col = b_t.rows[j];
 
-            while(a_it < a_row.size() && b_it < b_col.size()){
-                std::int32_t t = query_lcp(index, i, a_it, j, b_it);
-                if(t == 0){
-                    // prefixes dont match -> advance "smaller" string
-                    if(a_row[a_it] < b_col[b_it]){
-                        ++a_it;
-                    }
-                    else {
-                        ++b_it;
-                    }
+            const RowInfo& info_A = index.row_info_A[i];
+            const RowInfo& info_B = index.row_info_B[j];
+
+            while (a_it < a_row.size() && b_it < b_col.size()) {
+                const std::int32_t value_A = a_row[a_it];
+                const std::int32_t value_B = b_col[b_it];
+
+                // prefixes dont match -> advance "smaller" string
+                if (value_A < value_B) {
+                    ++a_it;
+                    continue;
                 }
-                else {
-                    // found a prefix match, advance both by the length
-                    sum += t;
-                    a_it += t;
-                    b_it += t;
+
+                if (value_A > value_B) {
+                    ++b_it;
+                    continue;
                 }
+
+                // At least the first element matches, check for further matches
+                const std::int32_t position_A = static_cast<std::int32_t>(info_A.start) + a_it;
+                const std::int32_t position_B = static_cast<std::int32_t>(info_B.start) + b_it;
+
+                const std::int32_t match_length = lcp_between_pos(index, position_A, position_B);
+
+                // advance both by the LCP
+                sum += match_length;
+                a_it += match_length;
+                b_it += match_length;
             }
             if(sum != 0)
                 res.rows[i].push_back(SparseEntry(j,sum));
         }
     }
-    
+    // auto stop = std::chrono::high_resolution_clock::now();
+    // std::cout << "Suffix Array build: " << duration_cast<std::chrono::milliseconds>(middle - start).count() << "ms" << std::endl;
+    // std::cout << "Suffix Array query: " << duration_cast<std::chrono::milliseconds>(stop - middle).count() << "ms" << std::endl;
     return res;
 }
 
